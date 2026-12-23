@@ -4,6 +4,7 @@ import { recordDay } from '../lib/progress.ts';
 import { shuffle } from '../lib/quiz.ts';
 import { afterReview, dayNumber } from '../lib/schedule.ts';
 import { button, choose, h, recall, setTrack, setupSayToggle, show } from './cards.ts';
+import { to } from '../lib/url.ts';
 import { current, load, save } from './store.ts';
 
 const today = () => dayNumber(new Date());
@@ -21,7 +22,7 @@ function start(list: number[], counts: boolean): void {
     const answer = (right: boolean) => {
       // Only the first answer counts. Repeats in the same sitting are practice.
       if (first && counts) {
-        void save((p) => {
+        save((p) => {
           const state = p.items.get(item.n);
           if (state) p.items.set(item.n, afterReview(state, right, today()));
           recordDay(p, today());
@@ -45,8 +46,8 @@ function finish(counted: boolean): void {
   show(
     h('h1', {}, 'Review done'),
     h('p', {}, more ? 'That’s plenty for one sitting. There is a little more whenever you want it.' : 'Anything you missed comes back tomorrow. The rest will wait longer.'),
-    h('a', { class: 'button', href: '/' }, 'Back to lessons'),
-    more ? h('a', { class: 'button plain', href: '/review' }, 'Keep going') : null,
+    h('a', { class: 'button', href: to() }, 'Back to lessons'),
+    more ? h('a', { class: 'button plain', href: to('review/') }, 'Keep going') : null,
   );
 }
 
@@ -58,7 +59,7 @@ if (load().state !== 'ok' || known.length === 0) {
   show(
     h('h1', {}, 'Nothing to review yet'),
     h('p', {}, 'Finish a lesson and save your progress. The words come back here just before you’re likely to forget them.'),
-    h('a', { class: 'button', href: '/' }, 'Go to lessons'),
+    h('a', { class: 'button', href: to() }, 'Go to lessons'),
   );
 } else if (due.length) {
   start(shuffle(due), true);
@@ -67,7 +68,7 @@ if (load().state !== 'ok' || known.length === 0) {
   show(
     h('h1', {}, 'You’re up to date'),
     h('p', {}, `Your next review is ${next === 1 ? 'tomorrow' : `in ${next} days`}.`),
-    h('a', { class: 'button', href: '/' }, 'Go to lessons'),
+    h('a', { class: 'button', href: to() }, 'Go to lessons'),
     button('Practise anyway', () => start(shuffle(known).slice(0, 10), false), true),
   );
 }

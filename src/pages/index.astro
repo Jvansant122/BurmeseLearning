@@ -1,4 +1,5 @@
 ---
+import { to } from '../lib/url.ts';
 import Base from '../layouts/Base.astro';
 import Pair from '../layouts/Pair.astro';
 import { units } from '../data/course.ts';
@@ -9,14 +10,14 @@ import { units } from '../data/course.ts';
       <Pair my="မင်္ဂလာပါ" say="min-guh-lah-bah" big />
       <h1>You just read your first Burmese word: hello.</h1>
       <p>Every word here has its pronunciation underneath, so you can start without knowing a single letter. Lessons take about ten minutes.</p>
-      <a class="button" href="/lesson/1-1">Start the first lesson</a>
+      <a class="button" href={to('lesson/1-1/')}>Start the first lesson</a>
     </section>
 
     <section class="stack" id="back" hidden>
       <h1 id="back-title">Welcome back</h1>
       <p id="back-text"></p>
-      <a class="button" id="back-main" href="/review"></a>
-      <a class="button plain" id="back-other" href="/" hidden></a>
+      <a class="button" id="back-main" href={to('review/')}></a>
+      <a class="button plain" id="back-other" href={to()} hidden></a>
     </section>
 
     <section class="stack" id="first" aria-labelledby="first-title">
@@ -24,9 +25,9 @@ import { units } from '../data/course.ts';
       <ul class="stack">
         <li><strong>It reads left to right.</strong> <span class="quiet">Just like English, but with spaces between phrases instead of words.</span></li>
         <li><strong>Letters come a few at a time.</strong> <span class="quiet">You use whole phrases first and learn to read them as you go.</span></li>
-        <li><strong>Tone matters.</strong> <span class="quiet">The way your voice moves can change a word’s meaning. The spelling underneath doesn’t show it yet, so two words can look the same there.</span></li>
+        <li><strong>Tone matters.</strong> <span class="quiet">The way your voice moves can change a word’s meaning, so the line underneath marks it: née is high, nẹe is cut short. The first lesson explains the marks.</span></li>
       </ul>
-      <p><a href="/words#guide">How to read the pronunciation</a></p>
+      <p><a href={to('words/#guide')}>How to read the pronunciation</a></p>
     </section>
 
     {units.map((unit) => (
@@ -35,7 +36,7 @@ import { units } from '../data/course.ts';
         <ol>
           {unit.lessons.map((lesson) => (
             <li>
-              <a href={`/lesson/${lesson.id}`} data-bit={lesson.bit} data-id={lesson.id} data-title={lesson.title}>
+              <a href={to(`lesson/${lesson.id}/`)} data-bit={lesson.bit} data-id={lesson.id} data-title={lesson.title}>
                 <span class="dot" aria-hidden="true"></span>
                 <span>{lesson.title}</span>
                 <span class="state small quiet"></span>
@@ -64,6 +65,7 @@ import { units } from '../data/course.ts';
 
 <script>
   import { load } from '../scripts/store.ts';
+  import { to } from '../lib/url.ts';
   import { dayNumber } from '../lib/schedule.ts';
   import { REVIEW_SIZE, dueItems } from '../lib/due.ts';
 
@@ -90,7 +92,7 @@ import { units } from '../data/course.ts';
       const due = Math.min(dueItems(p, today).length, REVIEW_SIZE);
       const main = by('back-main') as HTMLAnchorElement;
       const other = by('back-other') as HTMLAnchorElement;
-      const lesson = next && { href: `/lesson/${next.dataset['id']}`, text: `Next lesson: ${next.dataset['title']}` };
+      const lesson = next && { href: to(`lesson/${next.dataset['id']}/`), text: `Next lesson: ${next.dataset['title']}` };
       by('back-text').textContent = due
         ? today - p.lastDay > 7
           ? 'Everything you learned is still here. A short review will bring it back.'

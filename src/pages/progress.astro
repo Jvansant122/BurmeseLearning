@@ -38,7 +38,8 @@ import { units } from '../data/course.ts';
 
     <section class="stack" id="delete" hidden>
       <h2>What is saved</h2>
-      <p>One cookie, with your finished lessons, review dates, number of days studied and pronunciation setting. It has no name, account or tracking. It lasts 400 days from your latest visit.</p>
+      <p>One cookie, with your finished lessons, review dates, number of days studied and pronunciation setting. It has no name, account or tracking. It lasts up to 400 days from your latest visit.</p>
+      <p>On an iPhone or iPad, or in Safari on a Mac, it can disappear after seven days without a visit. To avoid that, keep a backup code, or add this site to your Home Screen and learn from there.</p>
       <div class="row"><button class="button plain" id="ask" type="button">Delete my progress</button></div>
       <div class="notice bad stack" id="sure" hidden>
         <p>This can’t be undone unless you have a backup code.</p>
@@ -108,12 +109,12 @@ import { units } from '../data/course.ts';
       ? `This backup has ${describe(found)}${saved.state === 'ok' ? ' It will replace what is on this device.' : ''}`
       : 'That code isn’t complete. Copy the whole thing, starting with “BL1.”';
   });
-  by('restore').addEventListener('click', async () => {
-    if (found && await restore(found)) location.reload();
+  by('restore').addEventListener('click', () => {
+    if (found && restore(found)) location.reload();
     else by('found').textContent = 'This browser didn’t keep the progress. Cookies may be blocked.';
   });
 
   by('ask').addEventListener('click', () => { by('sure').hidden = false; by('no').focus(); });
   by('no').addEventListener('click', () => { by('sure').hidden = true; by('ask').focus(); });
-  by('yes').addEventListener('click', async () => { if (await remove()) location.reload(); });
+  by('yes').addEventListener('click', () => { if (remove()) location.reload(); });
 </script>

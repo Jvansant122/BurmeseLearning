@@ -1,9 +1,9 @@
 // @ts-check
-import cloudflare from '@astrojs/cloudflare';
 import { defineConfig } from 'astro/config';
 
+// GitHub Pages serves a project site from a folder named after the repository.
 export default defineConfig({
-  adapter: cloudflare({ imageService: 'passthrough' }),
-  // No server sessions: progress lives only in the learner's cookie.
-  session: false,
+  site: 'https://jvansant122.github.io',
+  base: '/BurmeseLearning',
+  trailingSlash: 'always',
 });

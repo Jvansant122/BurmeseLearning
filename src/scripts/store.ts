@@ -3,6 +3,7 @@
  * reads it again first, so two open tabs don't overwrite each other's work.
  */
 import { BACKUP_PREFIX, cookieFor, decode, emptyProgress, encode, readCookie, type Progress } from '../lib/progress.ts';
+import { HOME } from '../lib/url.ts';
 
 export type Saved =
   | { state: 'none' }
@@ -21,34 +22,21 @@ export const current = (): Progress => {
   return saved.state === 'ok' ? saved.progress : emptyProgress();
 };
 
-/** Writes a save and reports whether the browser really kept it. */
-async function write(value: string): Promise<boolean> {
-  try {
-    const res = await fetch('/api/progress', { method: 'POST', body: value });
-    if (!res.ok) throw new Error(String(res.status));
-  } catch {
-    // Offline or no server: a script-made cookie still works, and the next
-    // online visit replaces it with a long-lasting one.
-    document.cookie = cookieFor(value);
-  }
+/** Writes the cookie and reports whether the browser really kept it. */
+function write(value: string, maxAge?: number): boolean {
+  // Limited to this site's folder: other sites can share the same github.io address.
+  document.cookie = cookieFor(value, HOME, maxAge) + (location.protocol === 'https:' ? '; Secure' : '');
   return readCookie(document.cookie) === value;
 }
 
-// Saves run one at a time so quick answers can't overtake each other.
-let queue: Promise<unknown> = Promise.resolve();
-
 /** Applies a change to the saved progress. Never replaces a damaged save. */
-export function save(change: (p: Progress) => void): Promise<boolean> {
-  const run = queue.then(async () => {
-    const saved = load();
-    if (saved.state === 'damaged') return false;
-    const p = saved.state === 'ok' ? saved.progress : emptyProgress();
-    change(p);
-    p.saves = (p.saves + 1) >>> 0;
-    return write(encode(p));
-  });
-  queue = run.catch(() => undefined);
-  return run;
+export function save(change: (p: Progress) => void): boolean {
+  const saved = load();
+  if (saved.state === 'damaged') return false;
+  const p = saved.state === 'ok' ? saved.progress : emptyProgress();
+  change(p);
+  p.saves = (p.saves + 1) >>> 0;
+  return write(encode(p));
 }
 
 export const backupCode = (): string | null => {
@@ -61,18 +49,19 @@ export function readBackup(text: string): Progress | null {
   return code.startsWith(BACKUP_PREFIX) ? decode(code.slice(BACKUP_PREFIX.length)) : null;
 }
 
-export const restore = (p: Progress): Promise<boolean> => write(encode(p));
+export const restore = (p: Progress): boolean => write(encode(p));
 
-export async function remove(): Promise<boolean> {
-  try {
-    await fetch('/api/progress', { method: 'DELETE' });
-  } catch {
-    // Handled by the line below.
-  }
-  document.cookie = cookieFor('', 0);
+export function remove(): boolean {
+  write('', 0);
   return load().state === 'none';
 }
 
+/**
+ * Restarts the cookie's life on every visit. Safari deletes cookies made by a
+ * page after seven days without a visit, whatever expiry they ask for, unless
+ * the site was added to the Home Screen. The backup code covers that gap.
+ */
 export function renew(): void {
-  if (load().state === 'ok') void fetch('/api/progress').catch(() => undefined);
+  const raw = readCookie(document.cookie);
+  if (raw && decode(raw)) write(raw);
 }

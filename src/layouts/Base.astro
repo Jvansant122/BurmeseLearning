@@ -1,4 +1,5 @@
 ---
+import { to } from '../lib/url.ts';
 import '../styles/site.css';
 
 interface Props {
@@ -8,13 +9,13 @@ interface Props {
   focus?: boolean;
 }
 const { title, description = 'Learn Burmese from zero, with the pronunciation under every word.', focus = false } = Astro.props;
-const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const path = Astro.url.pathname.replace(/\/?$/, '/');
 const links = [
-  ['/', 'Lessons'],
-  ['/words', 'Words'],
-  ['/letters', 'Letters'],
-  ['/review', 'Review'],
-  ['/progress', 'Progress'],
+  ['', 'Lessons'],
+  ['words/', 'Words'],
+  ['letters/', 'Letters'],
+  ['review/', 'Review'],
+  ['progress/', 'Progress'],
 ];
 ---
 <!doctype html>
@@ -24,20 +25,22 @@ const links = [
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="robots" content="noindex" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href={to('favicon.svg')} type="image/svg+xml" />
+    <link rel="manifest" href={to('site.webmanifest')} />
+    <link rel="apple-touch-icon" href={to('icon-180.png')} />
     <title>{title}</title>
   </head>
   <body>
     {!focus && (
       <nav class="bar" aria-label="Main">
         <ul>
-          {links.map(([href, label]) => <li><a href={href} aria-current={path === href ? 'page' : undefined}>{label}</a></li>)}
+          {links.map(([page, label]) => <li><a href={to(page)} aria-current={path === to(page) ? 'page' : undefined}>{label}</a></li>)}
         </ul>
       </nav>
     )}
     <main class="page">
       <p class="notice bad" id="damaged" hidden>
-        Your saved progress can’t be read, so nothing new is being saved. <a href="/progress">Restore a backup or start again</a>.
+        Your saved progress can’t be read, so nothing new is being saved. <a href={to('progress/')}>Restore a backup or start again</a>.
       </p>
       <slot />
       {!focus && (

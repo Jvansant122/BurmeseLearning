@@ -1,3 +1,4 @@
+import { plain } from './tone.ts';
 import { face, items, meaning, taughtIn, type Item } from './catalog.ts';
 
 export const shuffle = <T>(list: readonly T[], random = Math.random): T[] => {
@@ -11,7 +12,7 @@ export const shuffle = <T>(list: readonly T[], random = Math.random): T[] => {
 
 /** Two items clash when either could be a fair answer to the same question. */
 const clash = (a: Item, b: Item): boolean =>
-  a.n === b.n || face(a) === face(b) || meaning(a) === meaning(b) || a.say === b.say ||
+  a.n === b.n || face(a) === face(b) || meaning(a) === meaning(b) || plain(a.say) === plain(b.say) ||
   (a.type === 'word' && b.type === 'word' && a.my === b.my);
 
 /**

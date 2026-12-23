@@ -3,6 +3,8 @@ import Base from '../layouts/Base.astro';
 import Pair from '../layouts/Pair.astro';
 import { units } from '../data/course.ts';
 import { wordByN } from '../lib/catalog.ts';
+import { plain } from '../lib/tone.ts';
+import { toneRows } from '../data/tones.ts';
 
 const guide = [
   ['ah, ee, oo', 'father, see, too'],
@@ -30,7 +32,11 @@ const guide = [
       <dl>
         {guide.map(([written, like]) => <div><dt class="say shown">{written}</dt><dd>{like}</dd></div>)}
       </dl>
-      <p class="small quiet">This doesn’t show tone, so different words can look the same underneath. The Burmese spelling shows the difference.</p>
+      <h3>Tone marks</h3>
+      <dl>
+        {toneRows.map((t) => <div><dt class="say shown">{t.say}</dt><dd><strong>{t.name}.</strong> {t.how}</dd></div>)}
+      </dl>
+      <p class="small quiet">“Uh” is always quick and weak, with no tone.</p>
     </details>
 
     {units.map((unit) => (
@@ -38,7 +44,7 @@ const guide = [
         <h2>Unit {unit.id}: {unit.title}</h2>
         <ul class="words">
           {unit.lessons.flatMap((l) => l.words).map((n) => wordByN.get(n)!).map((w) => (
-            <li data-find={`${w.en} ${w.say} ${w.my} ${w.digit ?? ''}`.toLowerCase()}>
+            <li data-find={`${w.en} ${plain(w.say)} ${w.my} ${w.digit ?? ''}`.toLowerCase()}>
               <Pair my={w.digit ? `${w.digit} ${w.my}` : w.my} say={w.say} />
               <p>{w.en}</p>
             </li>
@@ -59,10 +65,11 @@ const guide = [
 </style>
 
 <script>
+  import { plain } from '../lib/tone.ts';
   const find = document.getElementById('find') as HTMLInputElement;
   const none = document.getElementById('none')!;
   find.addEventListener('input', () => {
-    const want = find.value.trim().toLowerCase().replace(/'/g, '’');
+    const want = plain(find.value.trim().toLowerCase()).replace(/'/g, '’');
     let shown = 0;
     for (const unit of document.querySelectorAll<HTMLElement>('[data-unit]')) {
       let any = false;

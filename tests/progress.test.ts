@@ -33,7 +33,7 @@ test('still reads a version 1 save', () => {
 test('everything learned fits in one cookie', () => {
   const size = encode(full()).length;
   console.log(`finished learner: ${size} characters`);
-  assert.ok(size < 1_000 && cookieFor(encode(full())).split(';')[0]!.length < 4_096);
+  assert.ok(size < 1_000 && cookieFor(encode(full()), '/').split(';')[0]!.length < 4_096);
 });
 
 test('damaged, cut short, foreign or oversized saves are refused', () => {

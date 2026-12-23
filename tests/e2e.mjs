@@ -7,8 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { after, before, describe, it as test } from 'node:test';
 import { chromium, devices } from 'playwright';
 
-const BASE = 'http://localhost:4329';
-const COOKIE = '__Host-bp';
+const BASE = 'http://localhost:4329/BurmeseLearning';
+const COOKIE = 'burmese-progress';
 const shots = process.env.SHOTS;
 let browser;
 
@@ -16,7 +16,7 @@ describe('site', { concurrency: 3 }, () => {
 before(async () => {
   execFileSync('npx', ['astro', 'preview', '--background', '--port', '4329'], { stdio: 'ignore' });
   for (let i = 0; i < 100; i++) {
-    if (await fetch(BASE).then((r) => r.ok, () => false)) break;
+    if (await fetch(`${BASE}/`).then((r) => r.ok, () => false)) break;
     await new Promise((r) => setTimeout(r, 200));
   }
   browser = await chromium.launch();
@@ -35,7 +35,7 @@ async function phone(options = {}) {
 }
 
 const shot = (page, name, fullPage = false) => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage });
-const saved = async (page) => (await page.context().cookies(BASE)).find((c) => c.name === COOKIE);
+const saved = async (page) => (await page.context().cookies(`${BASE}/`)).find((c) => c.name === COOKIE);
 
 /** Plays through whatever is on screen until `until` is the heading. */
 async function play(page, until, { missFirst = false } = {}) {
@@ -61,7 +61,7 @@ async function play(page, until, { missFirst = false } = {}) {
 
 test('a beginner finishes the first lesson, saves, and comes back', async () => {
   const page = await phone();
-  await page.goto(BASE);
+  await page.goto(`${BASE}/`);
   await shot(page, 'home-new', true);
   await page.getByRole('link', { name: 'Start the first lesson' }).click();
   await play(page, 'Lesson done', { missFirst: true });
@@ -70,12 +70,12 @@ test('a beginner finishes the first lesson, saves, and comes back', async () => 
   await page.getByText('Saved. These will come back').waitFor();
   const cookie = await saved(page);
   assert.ok(cookie.expires * 1000 - Date.now() > 390 * 86_400_000, 'lasts about 400 days');
-  assert.ok(cookie.secure);
+  assert.equal(cookie.path, '/BurmeseLearning/');
 
-  await page.goto(BASE);
+  await page.goto(`${BASE}/`);
   await page.getByRole('link', { name: 'Next lesson: Thank you' }).waitFor();
   await shot(page, 'home-back');
-  await page.goto(`${BASE}/progress`);
+  await page.goto(`${BASE}/progress/`);
   await page.getByText('1 lesson finished, 3 words and 3 letters learned, over 1 day of study.').waitFor();
   await shot(page, 'progress', true);
   await page.context().close();
@@ -84,7 +84,7 @@ test('a beginner finishes the first lesson, saves, and comes back', async () => 
 /** A cookie with lesson 1 done, made in the browser the same way a learner would. */
 async function withLessonOne(options) {
   const page = await phone(options);
-  await page.goto(`${BASE}/lesson/1-1`);
+  await page.goto(`${BASE}/lesson/1-1/`);
   await play(page, 'Lesson done');
   await page.getByRole('button', { name: 'Save my progress' }).click();
   await page.getByText('Saved. These will come back').waitFor();
@@ -93,25 +93,25 @@ async function withLessonOne(options) {
 
 test('reviews come due the next day and move further out', async () => {
   const page = await withLessonOne();
-  await page.goto(`${BASE}/review`);
+  await page.goto(`${BASE}/review/`);
   await page.getByText('Your next review is tomorrow.').waitFor();
   await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
-  await page.goto(BASE);
+  await page.goto(`${BASE}/`);
   await page.getByRole('link', { name: 'Review 6 items' }).click();
   await play(page, 'Review done');
-  await page.goto(`${BASE}/review`);
+  await page.goto(`${BASE}/review/`);
   await page.getByText('Your next review is in 3 days.').waitFor();
   await page.context().close();
 });
 
 test('a backup restores on another device, and delete removes everything', async () => {
   const page = await withLessonOne();
-  await page.goto(`${BASE}/progress`);
+  await page.goto(`${BASE}/progress/`);
   const code = await page.locator('#code').inputValue();
   await page.context().close();
 
   const other = await phone();
-  await other.goto(`${BASE}/progress`);
+  await other.goto(`${BASE}/progress/`);
   await other.locator('#paste').fill(code.slice(0, -3));
   await other.getByRole('button', { name: 'Check code' }).click();
   await other.getByText('That code isn’t complete').waitFor();
@@ -129,38 +129,61 @@ test('a backup restores on another device, and delete removes everything', async
 
 test('a damaged save is reported and never overwritten', async () => {
   const page = await phone();
-  await page.context().addCookies([{ name: COOKIE, value: 'AQAAbroken', url: BASE.replace('http', 'https'), secure: true }]);
-  await page.goto(`${BASE}/lesson/1-3`);
+  await page.context().addCookies([{ name: COOKIE, value: 'AQAAbroken', domain: 'localhost', path: '/BurmeseLearning/' }]);
+  await page.goto(`${BASE}/lesson/1-3/`);
   await page.getByText('can’t be read').waitFor();
   await play(page, 'Lesson done');
   assert.equal((await saved(page)).value, 'AQAAbroken');
   await page.context().close();
 });
 
-test('offline saves still work, and two tabs keep each other’s lessons', async () => {
+test('two tabs keep each other’s lessons', async () => {
   const one = await withLessonOne();
   const two = await one.context().newPage();
-  await one.goto(`${BASE}/lesson/1-2`);
-  await two.goto(`${BASE}/lesson/1-3`);
-  await one.context().route('**/api/progress', (route) => route.abort());
+  await one.goto(`${BASE}/lesson/1-2/`);
+  await two.goto(`${BASE}/lesson/1-3/`);
   await play(one, 'Lesson done');
   await play(two, 'Lesson done');
-  await two.getByText('Saved. These will come back').waitFor();
-  await two.goto(`${BASE}/progress`);
+  await two.goto(`${BASE}/progress/`);
   await two.getByText('3 lessons finished').waitFor();
   await one.context().close();
 });
 
-test('the server refuses other sites and bad data', async () => {
-  const post = (body, origin) => fetch(`${BASE}/api/progress`, { method: 'POST', body, headers: origin ? { Origin: origin } : {} });
-  assert.equal((await post('AQAA', 'https://example.com')).status, 403);
-  assert.equal((await post('AQAA', BASE)).status, 400);
-  assert.equal((await post('A'.repeat(9000), BASE)).status, 413);
+test('every visit restarts the life of the cookie', async () => {
+  const page = await withLessonOne();
+  const context = page.context();
+  const old = await saved(page);
+  await context.addCookies([{ ...old, expires: Date.now() / 1000 + 3600 }]);
+  await page.goto(`${BASE}/words/`);
+  const renewed = await saved(page);
+  assert.equal(renewed.value, old.value);
+  assert.ok(renewed.expires * 1000 - Date.now() > 390 * 86_400_000);
+  await context.close();
+});
+
+test('blocked cookies are explained and don’t break the lesson', async () => {
+  const page = await phone();
+  await page.addInitScript(() => Object.defineProperty(document, 'cookie', { get: () => '', set: () => {} }));
+  await page.goto(`${BASE}/lesson/1-3/`);
+  await play(page, 'Lesson done');
+  await page.getByRole('button', { name: 'Save my progress' }).click();
+  await page.getByText('Cookies may be blocked').waitFor();
+  await page.context().close();
+});
+
+test('every link and file on the main pages exists', async () => {
+  const seen = new Set();
+  for (const path of ['/', '/words/', '/letters/', '/review/', '/progress/', '/lesson/1-1/']) {
+    const html = await (await fetch(BASE + path)).text();
+    for (const [, url] of html.matchAll(/(?:href|src)="([^"#]+)/g)) seen.add(new URL(url, BASE + path).href);
+  }
+  assert.ok(seen.size > 30);
+  for (const url of seen) assert.equal((await fetch(url)).status, 200, url);
 });
 
 test('works by keyboard alone', async () => {
   const page = await phone();
-  await page.goto(`${BASE}/lesson/1-1`);
+  await page.goto(`${BASE}/lesson/1-1/`);
   for (let i = 0; i < 120; i++) {
     const title = await page.locator('#stage h1, #stage h2').first().textContent();
     if (title === 'Lesson done') return page.context().close();
@@ -180,7 +203,7 @@ test('works by keyboard alone', async () => {
 
 test('no page scrolls sideways, even on a small phone', async () => {
   const page = await phone({ viewport: { width: 320, height: 640 } });
-  for (const path of ['/', '/words', '/letters', '/review', '/progress', '/lesson/1-1']) {
+  for (const path of ['/', '/words/', '/letters/', '/review/', '/progress/', '/lesson/1-1/']) {
     await page.goto(BASE + path);
     await page.evaluate(() => document.fonts.ready);
     await shot(page, `narrow-${path.replace(/\W/g, '') || 'home'}`, true);
@@ -192,7 +215,7 @@ test('no page scrolls sideways, even on a small phone', async () => {
 
 test('tracing draws, clears and is optional', async () => {
   const page = await phone();
-  await page.goto(`${BASE}/lesson/1-1`);
+  await page.goto(`${BASE}/lesson/1-1/`);
   await play(page, 'New letter');
   const canvas = page.locator('.trace canvas');
   const box = await canvas.boundingBox();
@@ -210,12 +233,12 @@ test('tracing draws, clears and is optional', async () => {
 
 test('word search and the pronunciation switch work', async () => {
   const page = await phone({ colorScheme: 'dark' });
-  await page.goto(`${BASE}/words`);
+  await page.goto(`${BASE}/words/`);
   await page.locator('#find').fill('toilet');
   assert.equal(await page.locator('[data-find]:visible').count(), 2);
   await shot(page, 'dark-words');
-  await page.goto(`${BASE}/lesson/1-1`);
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.goto(`${BASE}/lesson/1-1/`);
+  await play(page, 'New word');
   assert.ok(await page.locator('#stage .say').isVisible());
   await shot(page, 'dark-word');
   await page.getByRole('button', { name: 'Hide pronunciation' }).click();
@@ -223,8 +246,22 @@ test('word search and the pronunciation switch work', async () => {
   await page.context().close();
 });
 
+test('the first lesson explains tone, and search ignores the marks', async () => {
+  const page = await phone();
+  await page.goto(`${BASE}/lesson/1-1/`);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByText('Four ways to say a syllable').waitFor();
+  await shot(page, 'tones');
+  await page.goto(`${BASE}/words/#guide`);
+  await shot(page, 'guide');
+  await page.locator('#find').fill('nee');
+  assert.equal(await page.locator('[data-find]:visible').filter({ hasText: 'Near' }).count(), 1);
+  await shot(page, 'nee');
+  await page.context().close();
+});
+
 test('an unknown address gets a helpful page', async () => {
-  const res = await fetch(`${BASE}/nope`);
+  const res = await fetch(`${BASE}/nope/`);
   assert.equal(res.status, 404);
   assert.match(await res.text(), /That page isn’t here/);
 });

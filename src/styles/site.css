@@ -133,3 +133,5 @@ h1:focus, h2:focus { outline: none; }
 .trace canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.tones li { display: grid; grid-template-columns: 5rem 1fr; gap: 1rem; align-items: center; border-top: 1px solid var(--line); padding: 0.4rem 0 0.7rem; }

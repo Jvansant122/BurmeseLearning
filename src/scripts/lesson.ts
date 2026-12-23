@@ -5,6 +5,8 @@ import { shuffle } from '../lib/quiz.ts';
 import { recordDay } from '../lib/progress.ts';
 import { afterReview, dayNumber, firstLearned } from '../lib/schedule.ts';
 import { button, choose, h, meet, pair, recall, setTrack, setupSayToggle, show } from './cards.ts';
+import { to } from '../lib/url.ts';
+import { toneGuide } from './tones.ts';
 import { current, load, save } from './store.ts';
 
 type Step = (next: () => void) => void;
@@ -50,6 +52,16 @@ function intro(next: () => void): void {
     h('h1', {}, lesson.title),
     h('p', {}, `You’ll learn ${what}. Read the line under the Burmese out loud, even if it feels odd.`),
     button('Start', next),
+  );
+}
+
+function tones(next: () => void): void {
+  show(
+    h('h2', {}, 'Four ways to say a syllable'),
+    h('p', {}, 'Burmese uses tone to tell words apart. The line under each word shows which tone to use.'),
+    toneGuide(),
+    h('p', { class: 'quiet' }, 'You don’t need to memorise these now. “Uh” is always quick and weak, with no tone.'),
+    button('Continue', next),
   );
 }
 
@@ -99,12 +111,12 @@ const keep = () => save((p) => {
   }
 });
 
-async function finish(): Promise<void> {
+function finish(): void {
   const next = lessons[index + 1];
   const status = h('div', { role: 'status', class: 'stack' });
   const onward = h('div', { class: 'stack' },
-    next ? h('a', { class: 'button', href: `/lesson/${next.id}` }, `Next: ${next.title}`) : null,
-    h('a', { class: 'button plain', href: '/' }, 'Back to all lessons'));
+    next ? h('a', { class: 'button', href: to(`lesson/${next.id}/`) }, `Next: ${next.title}`) : null,
+    h('a', { class: 'button plain', href: to() }, 'Back to all lessons'));
   show(
     h('h1', {}, 'Lesson done'),
     h('p', {}, 'You can now recognise:'),
@@ -119,15 +131,15 @@ async function finish(): Promise<void> {
   const saved = load();
   if (saved.state === 'damaged') return;
   if (saved.state === 'ok') {
-    status.replaceChildren(h('p', {}, await keep() ? 'Saved. These will come back for a short review tomorrow.' : ''));
+    status.replaceChildren(h('p', {}, keep() ? 'Saved. These will come back for a short review tomorrow.' : ''));
     if (load().state !== 'ok') failed();
     return;
   }
   const offer = h('div', { class: 'notice stack' },
     h('h2', {}, 'Keep your progress?'),
     h('p', {}, 'This saves one cookie on this device with your lessons and review dates. It has no name or tracking in it, and you can delete it any time.'),
-    button('Save my progress on this device', async () => {
-      if (await keep()) status.replaceChildren(h('p', {}, 'Saved. These will come back for a short review tomorrow.'));
+    button('Save my progress on this device', () => {
+      if (keep()) status.replaceChildren(h('p', {}, 'Saved. These will come back for a short review tomorrow.'));
       else failed();
     }));
   status.append(offer);
@@ -138,7 +150,7 @@ function warmUp(): void {
   for (const n of dueItems(current(), today()).slice(0, 3)) {
     const item = items.get(n)!;
     steps.push((next) => choose(item, false, (right) => {
-      void save((p) => {
+      save((p) => {
         const state = p.items.get(n);
         if (state) p.items.set(n, afterReview(state, right, today()));
       });
@@ -148,6 +160,7 @@ function warmUp(): void {
 }
 
 steps.push(intro);
+if (index === 0) steps.push(tones);
 warmUp();
 for (let i = 0; i < words.length; i += 2) {
   const few = words.slice(i, i + 2);

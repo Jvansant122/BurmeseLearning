@@ -16,7 +16,7 @@
  */
 import type { ItemState } from './schedule.ts';
 
-export const COOKIE = '__Host-bp';
+export const COOKIE = 'burmese-progress';
 export const VERSION = 1;
 /** 400 days, the longest life browsers allow. */
 export const MAX_AGE = 34_560_000;
@@ -113,5 +113,5 @@ export function readCookie(header: string): string | null {
   return null;
 }
 
-export const cookieFor = (value: string, maxAge = MAX_AGE): string =>
-  `${COOKIE}=${value}; Path=/; Max-Age=${maxAge}; Secure; SameSite=Lax`;
+export const cookieFor = (value: string, path: string, maxAge = MAX_AGE): string =>
+  `${COOKIE}=${value}; Path=${path}; Max-Age=${maxAge}; SameSite=Lax`;

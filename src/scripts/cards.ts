@@ -51,7 +51,7 @@ export function setupSayToggle(): void {
     const hideSay = document.body.classList.toggle('hide-say');
     label();
     // Only remembered for someone who has already chosen to save progress.
-    if (load().state === 'ok') void save((p) => { p.hideSay = hideSay; });
+    if (load().state === 'ok') save((p) => { p.hideSay = hideSay; });
   });
 }
 

@@ -1,0 +1,86 @@
+---
+import Base from '../layouts/Base.astro';
+import Pair from '../layouts/Pair.astro';
+import { units } from '../data/course.ts';
+import { wordByN } from '../lib/catalog.ts';
+import { plain } from '../lib/tone.ts';
+import { toneRows } from '../data/tones.ts';
+
+const guide = [
+  ['ah, ee, oo', 'father, see, too'],
+  ['ay, eh, aw, oh', 'say, bed, saw, go'],
+  ['ow', 'cow, never as in “low”'],
+  ['uh', 'the quick, weak start of “about”'],
+  ['hk, ht, hp, hs', 'k, t, p, s with a puff of air'],
+  ['th', 'thin'],
+  ['ng', 'sing, even at the start of a word'],
+  ['’', 'stop the sound short, as in the middle of “uh-oh”'],
+];
+---
+<Base title="Words · Burmese from zero">
+  <div class="stack wide">
+    <header class="stack">
+      <h1>Words</h1>
+      <label class="search"><span class="small quiet">Find a word</span>
+        <input id="find" type="search" autocomplete="off" placeholder="English or Burmese" />
+      </label>
+      <p id="none" role="status" class="quiet"></p>
+    </header>
+
+    <details id="guide">
+      <summary>How to read the pronunciation</summary>
+      <dl>
+        {guide.map(([written, like]) => <div><dt class="say shown">{written}</dt><dd>{like}</dd></div>)}
+      </dl>
+      <h3>Tone marks</h3>
+      <dl>
+        {toneRows.map((t) => <div><dt class="say shown">{t.say}</dt><dd><strong>{t.name}.</strong> {t.how}</dd></div>)}
+      </dl>
+      <p class="small quiet">“Uh” is always quick and weak, with no tone.</p>
+    </details>
+
+    {units.map((unit) => (
+      <section data-unit>
+        <h2>Unit {unit.id}: {unit.title}</h2>
+        <ul class="words">
+          {unit.lessons.flatMap((l) => l.words).map((n) => wordByN.get(n)!).map((w) => (
+            <li data-find={`${w.en} ${plain(w.say)} ${w.my} ${w.digit ?? ''}`.toLowerCase()}>
+              <Pair my={w.digit ? `${w.digit} ${w.my}` : w.my} say={w.say} />
+              <p>{w.en}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Base>
+
+<style>
+  .search { display: grid; gap: 0.35rem; }
+  input { font: inherit; color: inherit; background: var(--card); border: 2px solid var(--line); border-radius: 99px; padding: 0.7rem 1.25rem; width: 100%; }
+  section h2 { margin-bottom: 0.75rem; }
+  summary { cursor: pointer; font-weight: 600; padding-block: 0.6rem; }
+  dl { margin-block: 0.5rem 1rem; }
+  dl div { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; padding-block: 0.4rem; border-top: 1px solid var(--line); }
+</style>
+
+<script>
+  import { plain } from '../lib/tone.ts';
+  const find = document.getElementById('find') as HTMLInputElement;
+  const none = document.getElementById('none')!;
+  find.addEventListener('input', () => {
+    const want = plain(find.value.trim().toLowerCase()).replace(/'/g, '’');
+    let shown = 0;
+    for (const unit of document.querySelectorAll<HTMLElement>('[data-unit]')) {
+      let any = false;
+      for (const li of unit.querySelectorAll<HTMLElement>('[data-find]')) {
+        const hit = li.dataset['find']!.includes(want);
+        li.hidden = !hit;
+        if (hit) { any = true; shown++; }
+      }
+      unit.hidden = !any;
+    }
+    none.textContent = shown ? '' : 'No words match. Try a shorter search.';
+  });
+  if (location.hash === '#guide') (document.getElementById('guide') as HTMLDetailsElement).open = true;
+</script>

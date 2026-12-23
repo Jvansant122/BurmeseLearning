@@ -1,0 +1,111 @@
+---
+import { to } from '../lib/url.ts';
+import Base from '../layouts/Base.astro';
+import Pair from '../layouts/Pair.astro';
+import { units } from '../data/course.ts';
+---
+<Base title="Burmese from zero">
+  <div class="stack wide">
+    <section class="hero stack" id="new">
+      <Pair my="မင်္ဂလာပါ" say="min-guh-lah-bah" big />
+      <h1>You just read your first Burmese word: hello.</h1>
+      <p>Every word here has its pronunciation underneath, so you can start without knowing a single letter. Lessons take about ten minutes.</p>
+      <a class="button" href={to('lesson/1-1/')}>Start the first lesson</a>
+    </section>
+
+    <section class="stack" id="back" hidden>
+      <h1 id="back-title">Welcome back</h1>
+      <p id="back-text"></p>
+      <a class="button" id="back-main" href={to('review/')}></a>
+      <a class="button plain" id="back-other" href={to()} hidden></a>
+    </section>
+
+    <section class="stack" id="first" aria-labelledby="first-title">
+      <h2 id="first-title">Before you start</h2>
+      <ul class="stack">
+        <li><strong>It reads left to right.</strong> <span class="quiet">Just like English, but with spaces between phrases instead of words.</span></li>
+        <li><strong>Letters come a few at a time.</strong> <span class="quiet">You use whole phrases first and learn to read them as you go.</span></li>
+        <li><strong>Tone matters.</strong> <span class="quiet">The way your voice moves can change a word’s meaning, so the line underneath marks it: née is high, nẹe is cut short. The first lesson explains the marks.</span></li>
+      </ul>
+      <p><a href={to('words/#guide')}>How to read the pronunciation</a></p>
+    </section>
+
+    {units.map((unit) => (
+      <section class="unit" aria-labelledby={`unit-${unit.id}`}>
+        <h2 id={`unit-${unit.id}`}><span class="quiet">Unit {unit.id}</span> {unit.title}</h2>
+        <ol>
+          {unit.lessons.map((lesson) => (
+            <li>
+              <a href={to(`lesson/${lesson.id}/`)} data-bit={lesson.bit} data-id={lesson.id} data-title={lesson.title}>
+                <span class="dot" aria-hidden="true"></span>
+                <span>{lesson.title}</span>
+                <span class="state small quiet"></span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+</Base>
+
+<style>
+  .hero { justify-items: start; padding-top: 0.5rem; }
+  .hero :global(.pair) { justify-items: start; text-align: left; }
+  .hero p { max-width: 34rem; }
+  .unit ol { margin-top: 0.75rem; }
+  .unit h2 .quiet { display: block; font-size: 0.9rem; font-weight: 400; }
+  .unit a { display: grid; grid-template-columns: 1.75rem 1fr auto; gap: 1rem; align-items: center; min-height: 3.5rem; border-top: 1px solid var(--line); text-decoration: none; }
+  .unit a:hover span:nth-child(2) { text-decoration: underline; }
+  .dot { width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 3px solid var(--line); }
+  .done .dot { background: var(--gold); border-color: var(--gold); }
+  .next .dot { border-color: var(--gold); }
+  .next span:nth-child(2) { font-weight: 600; }
+</style>
+
+<script>
+  import { load } from '../scripts/store.ts';
+  import { to } from '../lib/url.ts';
+  import { dayNumber } from '../lib/schedule.ts';
+  import { REVIEW_SIZE, dueItems } from '../lib/due.ts';
+
+  const saved = load();
+  const by = (id: string) => document.getElementById(id)!;
+  if (saved.state === 'ok') {
+    const p = saved.progress;
+    const today = dayNumber(new Date());
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-bit]')];
+    const done = (a: HTMLElement) => p.lessons.has(Number(a.dataset['bit']));
+    const next = links.find((a) => !done(a));
+    for (const a of links) {
+      a.classList.toggle('done', done(a));
+      if (done(a)) a.querySelector('.state')!.textContent = 'Done';
+    }
+    if (next) {
+      next.classList.add('next');
+      next.querySelector('.state')!.textContent = 'Next';
+    }
+    if (p.lessons.size > 0) {
+      by('new').hidden = true;
+      by('first').hidden = true;
+      by('back').hidden = false;
+      const due = Math.min(dueItems(p, today).length, REVIEW_SIZE);
+      const main = by('back-main') as HTMLAnchorElement;
+      const other = by('back-other') as HTMLAnchorElement;
+      const lesson = next && { href: to(`lesson/${next.dataset['id']}/`), text: `Next lesson: ${next.dataset['title']}` };
+      by('back-text').textContent = due
+        ? today - p.lastDay > 7
+          ? 'Everything you learned is still here. A short review will bring it back.'
+          : 'Start with a short review, then go on to something new.'
+        : lesson ? 'You’re up to date. Ready for something new?' : 'You’ve finished every lesson. Reviews will keep it fresh.';
+      if (due) {
+        main.textContent = `Review ${due} ${due === 1 ? 'item' : 'items'}`;
+        if (lesson) { other.hidden = false; other.href = lesson.href; other.textContent = lesson.text; }
+      } else if (lesson) {
+        main.href = lesson.href; main.textContent = lesson.text;
+      } else {
+        main.textContent = 'Practise anyway';
+      }
+    }
+  }
+</script>

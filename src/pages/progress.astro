@@ -1,0 +1,120 @@
+---
+import Base from '../layouts/Base.astro';
+import { units } from '../data/course.ts';
+---
+<Base title="Progress · Burmese from zero">
+  <div class="stack wide">
+    <header class="stack">
+      <h1>Progress</h1>
+      <p id="summary">Nothing is saved on this device yet. You can save at the end of any lesson.</p>
+    </header>
+
+    <section class="stack">
+      <h2>What you can do</h2>
+      <ul class="can">
+        {units.map((u) => (
+          <li data-bits={u.lessons.map((l) => l.bit).join(',')}>
+            <span class="dot" aria-hidden="true"></span>
+            <span>{u.can}</span>
+            <span class="small quiet" data-count>0 of {u.lessons.length} lessons</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="stack" id="backup" hidden>
+      <h2>Move or back up your progress</h2>
+      <p>Your progress lives only in this browser. Clearing your browser data removes it, so keep a copy of this code somewhere safe. Paste it on another device to continue there.</p>
+      <label class="stack tight"><span class="small quiet">Your backup code</span><textarea id="code" readonly rows="3"></textarea></label>
+      <div class="row"><button class="button plain" id="copy" type="button">Copy code</button><span id="copied" role="status"></span></div>
+    </section>
+
+    <section class="stack">
+      <h2>Restore a backup</h2>
+      <label class="stack tight"><span class="small quiet">Paste a backup code</span><textarea id="paste" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
+      <p id="found" role="status"></p>
+      <div class="row"><button class="button plain" id="check" type="button">Check code</button><button class="button" id="restore" type="button" hidden>Restore this progress</button></div>
+    </section>
+
+    <section class="stack" id="delete" hidden>
+      <h2>What is saved</h2>
+      <p>One cookie, with your finished lessons, review dates, number of days studied and pronunciation setting. It has no name, account or tracking. It lasts up to 400 days from your latest visit.</p>
+      <p>On an iPhone or iPad, or in Safari on a Mac, it can disappear after seven days without a visit. To avoid that, keep a backup code, or add this site to your Home Screen and learn from there.</p>
+      <div class="row"><button class="button plain" id="ask" type="button">Delete my progress</button></div>
+      <div class="notice bad stack" id="sure" hidden>
+        <p>This can’t be undone unless you have a backup code.</p>
+        <div class="row"><button class="button" id="yes" type="button">Delete it</button><button class="button plain" id="no" type="button">Keep it</button></div>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .can li { display: grid; grid-template-columns: 1.75rem 1fr; gap: 0.1rem 1rem; align-items: center; border-top: 1px solid var(--line); padding-block: 0.8rem; }
+  .can [data-count] { grid-column: 2; }
+  .dot { width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 3px solid var(--line); }
+  .done .dot { background: var(--gold); border-color: var(--gold); }
+  .tight { gap: 0.35rem; }
+  textarea { font: 0.9rem/1.4 ui-monospace, monospace; color: inherit; background: var(--card); border: 2px solid var(--line); border-radius: var(--round); padding: 0.75rem 1rem; width: 100%; word-break: break-all; }
+</style>
+
+<script>
+  import { backupCode, load, readBackup, remove, restore } from '../scripts/store.ts';
+  import { items } from '../lib/catalog.ts';
+  import type { Progress } from '../lib/progress.ts';
+
+  const by = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const describe = (p: Progress) => {
+    const known = [...p.items.keys()].map((n) => items.get(n));
+    const words = known.filter((i) => i?.type === 'word').length;
+    const letters = known.filter((i) => i?.type === 'letter').length;
+    return `${plural(p.lessons.size, 'lesson')} finished, ${plural(words, 'word')} and ${plural(letters, 'letter')} learned, over ${plural(p.daysStudied, 'day')} of study.`;
+  };
+
+  const saved = load();
+  by('delete').hidden = saved.state === 'none';
+  if (saved.state === 'damaged') by('summary').textContent = 'The save on this device is damaged. Restore a backup below, or delete it to start again.';
+  if (saved.state === 'ok') {
+    const p = saved.progress;
+    by('summary').textContent = describe(p);
+    for (const li of document.querySelectorAll<HTMLElement>('[data-bits]')) {
+      const bits = li.dataset['bits']!.split(',').map(Number);
+      const done = bits.filter((b) => p.lessons.has(b)).length;
+      li.classList.toggle('done', done === bits.length);
+      li.querySelector('[data-count]')!.textContent = done === bits.length ? 'Done' : `${done} of ${bits.length} lessons`;
+    }
+    by('backup').hidden = false;
+    by<HTMLTextAreaElement>('code').value = backupCode() ?? '';
+  }
+
+  by('copy').addEventListener('click', async () => {
+    const code = by<HTMLTextAreaElement>('code');
+    try {
+      await navigator.clipboard.writeText(code.value);
+      by('copied').textContent = 'Copied';
+    } catch {
+      code.select();
+      by('copied').textContent = 'Press and hold the code to copy it';
+    }
+  });
+
+  let found: Progress | null = null;
+  const forget = () => { found = null; by('restore').hidden = true; by('found').textContent = ''; };
+  by('paste').addEventListener('input', forget);
+  by('check').addEventListener('click', () => {
+    found = readBackup(by<HTMLTextAreaElement>('paste').value);
+    by('restore').hidden = !found;
+    by('found').textContent = found
+      ? `This backup has ${describe(found)}${saved.state === 'ok' ? ' It will replace what is on this device.' : ''}`
+      : 'That code isn’t complete. Copy the whole thing, starting with “BL1.”';
+  });
+  by('restore').addEventListener('click', () => {
+    if (found && restore(found)) location.reload();
+    else by('found').textContent = 'This browser didn’t keep the progress. Cookies may be blocked.';
+  });
+
+  by('ask').addEventListener('click', () => { by('sure').hidden = false; by('no').focus(); });
+  by('no').addEventListener('click', () => { by('sure').hidden = true; by('ask').focus(); });
+  by('yes').addEventListener('click', () => { if (remove()) location.reload(); });
+</script>

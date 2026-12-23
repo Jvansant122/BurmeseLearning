@@ -1,0 +1,22 @@
+---
+import { to } from '../../lib/url.ts';
+import Base from '../../layouts/Base.astro';
+import { lessons } from '../../data/course.ts';
+
+export const getStaticPaths = () => lessons.map((lesson) => ({ params: { id: lesson.id }, props: { lesson } }));
+const { lesson } = Astro.props;
+---
+<Base title={`${lesson.title} · Burmese from zero`} focus>
+  <div class="row">
+    <a href={to()} class="small">Leave</a>
+    <div class="track" role="progressbar" aria-label="Lesson progress" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+    <button class="link small" id="toggle-say" type="button"></button>
+  </div>
+  <div id="stage" class="card" data-lesson={lesson.id}>
+    <h1>{lesson.title}</h1>
+    <noscript><p>Lessons need JavaScript. You can still read the <a href={to('words/')}>words</a> and <a href={to('letters/')}>letters</a>.</p></noscript>
+  </div>
+</Base>
+<script>
+  import '../../scripts/lesson.ts';
+</script>

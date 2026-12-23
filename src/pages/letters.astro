@@ -1,0 +1,57 @@
+---
+import Base from '../layouts/Base.astro';
+import Pair from '../layouts/Pair.astro';
+import { digits, letters, rareLetters, type LetterKind } from '../data/letters.ts';
+import { taughtIn, wordByN } from '../lib/catalog.ts';
+import { lessons } from '../data/course.ts';
+
+const groups: { kind: LetterKind; title: string; about: string }[] = [
+  { kind: 'consonant', title: 'Consonants', about: 'On its own, each one is said with a short “ah”.' },
+  { kind: 'vowel', title: 'Vowel signs', about: 'Signs change the “ah” to another vowel. They are shown here on က.' },
+  { kind: 'mark', title: 'Marks and joined letters', about: 'These change the tone, close the syllable or add a second sound.' },
+];
+---
+<Base title="Letters · Burmese from zero">
+  <div class="stack wide">
+    <header class="stack">
+      <h1>Letters</h1>
+      <p>Lessons teach these a few at a time. You don’t need to learn this page first.</p>
+    </header>
+    {groups.map((g) => (
+      <section>
+        <h2>{g.title}</h2>
+        <p class="quiet">{g.about}</p>
+        <ul class="glyphs">
+          {letters.filter((l) => l.kind === g.kind).map((l) => {
+            const eg = wordByN.get(l.eg)!;
+            return (
+              <li>
+                <Pair my={l.show} say={l.say} />
+                <div>
+                  <p>{l.sound}</p>
+                  <p class="small quiet">Unit {lessons[taughtIn.get(l.n)!]!.unit.id}. In <span lang="my">{eg.my}</span> <span class="say">{eg.say}</span>, {eg.en.charAt(0).toLowerCase() === 'i' ? eg.en : eg.en.toLowerCase()}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+    <section>
+      <h2>Numbers</h2>
+      <ul class="tiles">{digits.map((d, i) => <li><span lang="my">{d}</span><span>{i}</span></li>)}</ul>
+    </section>
+    <section>
+      <h2>Rare letters</h2>
+      <p class="quiet">You will hardly meet these at first. They’re here so you can look them up.</p>
+      <ul class="tiles">{rareLetters.map((l) => <li><span lang="my">{l.show}</span><span>{l.sound}</span></li>)}</ul>
+    </section>
+  </div>
+</Base>
+
+<style>
+  section > * + * { margin-top: 0.5rem; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; }
+  .tiles li { display: grid; justify-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 0.5rem; }
+  .tiles [lang] { font-size: 1.8rem; line-height: 1.8; }
+</style>

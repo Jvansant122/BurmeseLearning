@@ -1,0 +1,182 @@
+import { lessons } from '../data/course.ts';
+import { items, type Item } from '../lib/catalog.ts';
+import { dueItems } from '../lib/due.ts';
+import { shuffle } from '../lib/quiz.ts';
+import { recordDay } from '../lib/progress.ts';
+import { afterReview, dayNumber, firstLearned } from '../lib/schedule.ts';
+import { button, choose, h, meet, pair, recall, setTrack, setupSayToggle, show } from './cards.ts';
+import { to } from '../lib/url.ts';
+import { toneGuide } from './tones.ts';
+import { current, load, save } from './store.ts';
+
+type Step = (next: () => void) => void;
+
+const id = document.getElementById('stage')!.dataset['lesson'];
+const index = lessons.findIndex((l) => l.id === id);
+const lesson = lessons[index]!;
+const words = lesson.words.map((n) => items.get(n)!);
+const letters = lesson.letters.map((n) => items.get(n)!);
+const today = () => dayNumber(new Date());
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const steps: Step[] = [];
+let at = 0;
+
+function advance(): void {
+  setTrack(at, steps.length);
+  steps[at++]?.(advance);
+}
+
+/** A missed question comes back after the others in its group. */
+const ask = (run: (item: Item, done: (right: boolean) => void) => void, item: Item, groupEnd: () => number): Step =>
+  (next) => run(item, (right) => {
+    if (!right) steps.splice(Math.max(groupEnd(), at), 0, ask(run, item, groupEnd));
+    next();
+  });
+
+/** Adds a group of questions; repeats are inserted before the next group. */
+function addGroup(run: (item: Item, done: (right: boolean) => void) => void, group: Item[]): void {
+  const marker: Step = (next) => next();
+  const end = () => steps.indexOf(marker);
+  for (const item of shuffle(group)) steps.push(ask(run, item, end));
+  steps.push(marker);
+}
+
+const toMeaning = (item: Item, done: (right: boolean) => void) => choose(item, false, done);
+const toBurmese = (item: Item, done: (right: boolean) => void) => choose(item, true, done);
+
+function intro(next: () => void): void {
+  const what = [words.length ? count(words.length, 'word', 'words') : '', letters.length ? count(letters.length, 'letter', 'letters') : ''].filter(Boolean).join(' and ');
+  show(
+    h('p', { class: 'quiet' }, `Unit ${lesson.unit.id}: ${lesson.unit.title}`),
+    h('h1', {}, lesson.title),
+    h('p', {}, `You’ll learn ${what}. Read the line under the Burmese out loud, even if it feels odd.`),
+    button('Start', next),
+  );
+}
+
+function tones(next: () => void): void {
+  show(
+    h('h2', {}, 'Four ways to say a syllable'),
+    h('p', {}, 'Burmese uses tone to tell words apart. The line under each word shows which tone to use.'),
+    toneGuide(),
+    h('p', { class: 'quiet' }, 'You don’t need to memorise these now. “Uh” is always quick and weak, with no tone.'),
+    button('Continue', next),
+  );
+}
+
+function note(next: () => void): void {
+  const { title, body, parts } = lesson.note;
+  show(
+    h('p', { class: 'quiet' }, 'How it works'),
+    h('h2', {}, title),
+    parts ? h('div', { class: 'tile' }, h('ul', { class: 'parts' }, ...parts.map((p) => h('li', {}, pair(p.my, p.say), h('span', { class: 'small' }, p.en))))) : null,
+    h('p', {}, ...withBurmese(body)),
+    button('Continue', next),
+  );
+}
+
+/** Marks up the Burmese inside an English sentence so it gets the right font. */
+const withBurmese = (text: string) =>
+  text.split(/([\u1000-\u109F]+)/).map((part, i) => (i % 2 ? h('span', { lang: 'my' }, part) : part));
+
+function dialogue(next: () => void): void {
+  let before = '';
+  const lines = lesson.dialogue!.map((line) => {
+    const english = h('span', { class: 'small' }, line.en);
+    english.hidden = true;
+    const b = h('button', { type: 'button', 'aria-expanded': 'false' }, pair(line.my, line.say), english);
+    b.addEventListener('click', () => {
+      english.hidden = !english.hidden;
+      b.setAttribute('aria-expanded', String(!english.hidden));
+    });
+    const li = h('li', { style: line.who === 'A' ? 'justify-self:start' : 'justify-self:end' }, b);
+    if (line.who === before) li.classList.add('same');
+    before = line.who;
+    return li;
+  });
+  show(
+    h('h2', {}, 'Read the conversation'),
+    h('p', { class: 'quiet' }, 'Work out each line first, then tap it to check.'),
+    h('ul', { class: 'talk' }, ...lines),
+    button('Continue', next),
+  );
+}
+
+const keep = () => save((p) => {
+  recordDay(p, today());
+  p.lessons.add(lesson.bit);
+  for (const n of [...lesson.words, ...lesson.letters]) {
+    if (!p.items.has(n)) p.items.set(n, firstLearned(today()));
+  }
+});
+
+function finish(): void {
+  const next = lessons[index + 1];
+  const status = h('div', { role: 'status', class: 'stack' });
+  const onward = h('div', { class: 'stack' },
+    next ? h('a', { class: 'button', href: to(`lesson/${next.id}/`) }, `Next: ${next.title}`) : null,
+    h('a', { class: 'button plain', href: to() }, 'Back to all lessons'));
+  show(
+    h('h1', {}, 'Lesson done'),
+    h('p', {}, 'You can now recognise:'),
+    h('ul', { class: 'words' }, ...words.map((w) => h('li', {}, pair(w.type === 'word' ? w.my : w.show, w.say), h('p', {}, w.type === 'word' ? w.en : w.sound)))),
+    status,
+    onward,
+  );
+  setTrack(1, 1);
+
+  const failed = () => status.replaceChildren(h('p', { class: 'notice bad' },
+    'This browser didn’t keep your progress. Cookies may be blocked, or this may be a private window.'));
+  const saved = load();
+  if (saved.state === 'damaged') return;
+  if (saved.state === 'ok') {
+    status.replaceChildren(h('p', {}, keep() ? 'Saved. These will come back for a short review tomorrow.' : ''));
+    if (load().state !== 'ok') failed();
+    return;
+  }
+  const offer = h('div', { class: 'notice stack' },
+    h('h2', {}, 'Keep your progress?'),
+    h('p', {}, 'This saves one cookie on this device with your lessons and review dates. It has no name or tracking in it, and you can delete it any time.'),
+    button('Save my progress on this device', () => {
+      if (keep()) status.replaceChildren(h('p', {}, 'Saved. These will come back for a short review tomorrow.'));
+      else failed();
+    }));
+  status.append(offer);
+}
+
+function warmUp(): void {
+  if (load().state !== 'ok') return;
+  for (const n of dueItems(current(), today()).slice(0, 3)) {
+    const item = items.get(n)!;
+    steps.push((next) => choose(item, false, (right) => {
+      save((p) => {
+        const state = p.items.get(n);
+        if (state) p.items.set(n, afterReview(state, right, today()));
+      });
+      next();
+    }));
+  }
+}
+
+steps.push(intro);
+if (index === 0) steps.push(tones);
+warmUp();
+for (let i = 0; i < words.length; i += 2) {
+  const few = words.slice(i, i + 2);
+  for (const w of few) steps.push((next) => meet(w, next));
+  addGroup(toMeaning, few);
+}
+steps.push(note);
+addGroup(toBurmese, words);
+for (const l of letters) steps.push((next) => meet(l, next));
+if (letters.length) {
+  addGroup(toMeaning, letters);
+  addGroup(toBurmese, letters);
+}
+addGroup(recall, words);
+if (lesson.dialogue) steps.push(dialogue);
+steps.push(() => void finish());
+
+setupSayToggle();
+advance();

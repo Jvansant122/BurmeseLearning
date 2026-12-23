@@ -16,6 +16,8 @@ export interface Unit {
   id: number;
   title: string;
   can: string;
+  /** Something to do with the unit's Burmese away from the site. In English only. */
+  task: string;
   lessons: Lesson[];
 }
 
@@ -24,6 +26,7 @@ export const units: Unit[] = [
     id: 1,
     title: 'Greet and thank',
     can: 'I can greet someone, say how I am and say thank you.',
+    task: 'Greet someone in Burmese and ask how they are. When they answer, thank them.',
     lessons: [
       {
         id: '1-1', bit: 0, title: 'Hello, and how are you?',
@@ -75,6 +78,7 @@ export const units: Unit[] = [
     id: 2,
     title: 'Introduce yourself',
     can: 'I can say “I” and “you” politely and ask someone’s name.',
+    task: 'Ask someone their name in Burmese.',
     lessons: [
       {
         id: '2-1', bit: 3, title: 'I and you',
@@ -112,6 +116,7 @@ export const units: Unit[] = [
     id: 3,
     title: 'Ask what something is',
     can: 'I can point at something and ask what it is.',
+    task: 'Point at three things near you and ask what each one is. Answer in Burmese when you know the word.',
     lessons: [
       {
         id: '3-1', bit: 6, title: 'What’s this?',
@@ -158,6 +163,7 @@ export const units: Unit[] = [
     id: 4,
     title: 'Count to ten',
     can: 'I can count to ten and read Burmese numbers.',
+    task: 'Count ten things around you out loud. Then count back down to one.',
     lessons: [
       {
         id: '4-1', bit: 9, title: 'One to five',
@@ -193,6 +199,7 @@ export const units: Unit[] = [
     id: 5,
     title: 'Eat, drink, want and refuse',
     can: 'I can say what I want to eat, and say no.',
+    task: 'At your next meal, say that you want to eat. Then say whether the food is hot or cold.',
     lessons: [
       {
         id: '5-1', bit: 12, title: 'Eat, will eat, don’t eat',
@@ -235,6 +242,7 @@ export const units: Unit[] = [
     id: 6,
     title: 'Ask prices and count things',
     can: 'I can ask a price and order a number of things.',
+    task: 'Order two glasses of water out loud, then ask how much it is.',
     lessons: [
       {
         id: '6-1', bit: 15, title: 'How much?',
@@ -276,6 +284,7 @@ export const units: Unit[] = [
     id: 7,
     title: 'Find places',
     can: 'I can ask where something is and follow a simple answer.',
+    task: 'Next time you walk somewhere, say left, right or straight at every turn.',
     lessons: [
       {
         id: '7-1', bit: 18, title: 'Where is it?',
@@ -318,6 +327,7 @@ export const units: Unit[] = [
     id: 8,
     title: 'Fix a conversation that goes wrong',
     can: 'I can say I don’t understand and ask for help.',
+    task: 'Next time you hear Burmese you can’t follow, even in a video, say that you don’t understand and ask the speaker to go slowly.',
     lessons: [
       {
         id: '8-1', bit: 21, title: 'I don’t understand',

@@ -2,6 +2,7 @@
 import { lessons } from '../data/course.ts';
 import { face, items, meaning, taughtIn } from '../lib/catalog.ts';
 import { dueItems, REVIEW_SIZE, type Deck } from '../lib/due.ts';
+import { ROUND_MIN, roundWords } from '../lib/rounds.ts';
 import { dayNumber, dueDay } from '../lib/schedule.ts';
 import { to } from '../lib/url.ts';
 import { h, pair } from './dom.ts';
@@ -30,6 +31,10 @@ if (all) {
   study.append(h('p', {}, 'Nothing is due today.'), h('a', { class: 'button plain', href: to('review/') }, 'Practise anyway'));
 } else if (load().state === 'none') {
   study.append(h('a', { class: 'button', href: to(`lesson/${lessons[0]!.id}/`) }, 'Start the first lesson'));
+}
+
+if (roundWords(progress).length >= ROUND_MIN) {
+  study.append(h('p', {}, h('a', { href: to('quick/') }, 'Quick rounds'), ' build speed with words you know.'));
 }
 
 for (const deck of ['word', 'letter'] as const) show(deck);

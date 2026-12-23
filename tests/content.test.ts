@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { emptyProgress } from '../src/lib/progress.ts';
+import { canRead, lettersIn } from '../src/lib/reading.ts';
 import { words } from '../src/data/words.ts';
 import { letters, rareLetters } from '../src/data/letters.ts';
 import { lessons, units } from '../src/data/course.ts';
@@ -84,4 +86,26 @@ test('tone marks agree with the Burmese spelling', () => {
 test('words that differ only by tone look different', () => {
   const say = (n: number) => wordByN.get(n)!.say;
   assert.notEqual(say(68), say(77)); // red, near
+});
+
+test('every unit ends with a task in plain English', () => {
+  for (const u of units) {
+    assert.ok(u.task.trim(), `unit ${u.id}`);
+    assert.doesNotMatch(u.task, /[\u1000-\u109F]/, `unit ${u.id}`);
+  }
+});
+
+test('a word can be read once each of its letters is known, from Unit 4 on', () => {
+  assert.deepEqual(lettersIn('ကို'), [200, 247]);
+  assert.deepEqual(lettersIn('ပေါ'), [203, 245]);
+  assert.equal(lettersIn('မင်္ဂလာပါ'), null, 'stacked letters are never taught');
+  const p = emptyProgress();
+  const card = { stability: 5, difficulty: 5, last: 1 };
+  const water = items.get(25)!; // ရေ
+  for (const n of [207, 241]) p.items.set(n, card);
+  assert.ok(!canRead(water, p), 'too early');
+  p.lessons.add(lessons.find((l) => l.unit.id === 4)!.bit);
+  assert.ok(canRead(water, p));
+  p.items.delete(241);
+  assert.ok(!canRead(water, p), 'one sign is still unknown');
 });

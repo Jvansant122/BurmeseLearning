@@ -1,8 +1,9 @@
 /** Screens shared by lessons and card reviews. */
 import { face, meaning, wordByN, type Item } from '../lib/catalog.ts';
 import { choices } from '../lib/quiz.ts';
+import { canRead } from '../lib/reading.ts';
 import { h, pair, type Child } from './dom.ts';
-import { load, save } from './store.ts';
+import { current, load, save } from './store.ts';
 
 export { h, pair };
 
@@ -65,6 +66,7 @@ export function choose(item: Item, toBurmese: boolean, done: (right: boolean) =>
   const list = h('div', { class: 'options' });
   let answered = false;
   let unsure: HTMLElement | null = null;
+  let hint: HTMLElement | null = null;
 
   const answer = (picked: HTMLElement | null) => {
     if (answered) return;
@@ -78,6 +80,7 @@ export function choose(item: Item, toBurmese: boolean, done: (right: boolean) =>
     feedback.textContent = right ? 'Correct.' : `It’s “${toBurmese ? item.say : meaning(item)}”. You’ll see it again soon.`;
     revealSay();
     unsure?.remove();
+    hint?.remove();
     const next = button('Continue', () => done(right));
     stage.append(next);
     next.focus({ preventScroll: true });
@@ -108,11 +111,17 @@ export function choose(item: Item, toBurmese: boolean, done: (right: boolean) =>
         list.querySelector('button')!.focus({ preventScroll: true });
       }));
   }
+
+  // Once every letter in a word is known, its pronunciation waits for a tap.
+  if (known && !toBurmese && canRead(item, current())) {
+    hint = h('button', { type: 'button', class: 'link' }, 'Show how it’s said');
+    hint.addEventListener('click', () => { revealSay(); hint!.remove(); });
+  }
   show(
     h('h2', {}, question(item, toBurmese)),
-    h('div', { class: 'tile' }, toBurmese
+    h('div', { class: hint ? 'tile veiled' : 'tile' }, toBurmese
       ? h('span', { class: 'means' }, meaning(item))
-      : letter ? h('span', { class: 'pair big' }, h('span', { lang: 'my' }, item.show)) : pair(face(item), item.say, true)),
+      : letter ? h('span', { class: 'pair big' }, h('span', { lang: 'my' }, item.show)) : pair(face(item), item.say, true), hint),
     first,
     list,
     unsure,

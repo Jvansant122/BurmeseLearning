@@ -3,7 +3,7 @@ import { items, type Item } from '../lib/catalog.ts';
 import { dueItems } from '../lib/due.ts';
 import { shuffle } from '../lib/quiz.ts';
 import { recordDay } from '../lib/progress.ts';
-import { afterReview, dayNumber, firstLearned } from '../lib/schedule.ts';
+import { afterReview, dayNumber, unlocked } from '../lib/schedule.ts';
 import { button, choose, h, meet, pair, recall, setTrack, setupSayToggle, show } from './cards.ts';
 import { to } from '../lib/url.ts';
 import { toneGuide } from './tones.ts';
@@ -20,6 +20,8 @@ const today = () => dayNumber(new Date());
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const steps: Step[] = [];
+/** Items answered wrongly in this lesson. Their cards start out weaker. */
+const missed = new Set<number>();
 let at = 0;
 
 function advance(): void {
@@ -30,7 +32,10 @@ function advance(): void {
 /** A missed question comes back after the others in its group. */
 const ask = (run: (item: Item, done: (right: boolean) => void) => void, item: Item, groupEnd: () => number): Step =>
   (next) => run(item, (right) => {
-    if (!right) steps.splice(Math.max(groupEnd(), at), 0, ask(run, item, groupEnd));
+    if (!right) {
+      missed.add(item.n);
+      steps.splice(Math.max(groupEnd(), at), 0, ask(run, item, groupEnd));
+    }
     next();
   });
 
@@ -103,13 +108,21 @@ function dialogue(next: () => void): void {
   );
 }
 
+const cards = [...lesson.words, ...lesson.letters];
+
 const keep = () => save((p) => {
   recordDay(p, today());
   p.lessons.add(lesson.bit);
-  for (const n of [...lesson.words, ...lesson.letters]) {
-    if (!p.items.has(n)) p.items.set(n, firstLearned(today()));
+  for (const n of cards) {
+    if (!p.items.has(n)) p.items.set(n, unlocked(today(), missed.has(n)));
   }
 });
+
+const unlockedText = (list: number[]) => {
+  const letter = list.filter((n) => items.get(n)!.type === 'letter').length;
+  const word = list.length - letter;
+  return [word && count(word, 'word card', 'word cards'), letter && count(letter, 'letter card', 'letter cards')].filter(Boolean).join(' and ');
+};
 
 function finish(): void {
   const next = lessons[index + 1];
@@ -126,20 +139,25 @@ function finish(): void {
   );
   setTrack(1, 1);
 
+  const before = current().items;
+  const fresh = cards.filter((n) => !before.has(n));
+  const kept = () => status.replaceChildren(h('p', {}, fresh.length
+    ? `Saved. You unlocked ${unlockedText(fresh)}. They come back tomorrow for a short review.`
+    : 'Saved.'), h('a', { href: to('cards/') }, 'See your cards'));
   const failed = () => status.replaceChildren(h('p', { class: 'notice bad' },
     'This browser didn’t keep your progress. Cookies may be blocked, or this may be a private window.'));
   const saved = load();
   if (saved.state === 'damaged') return;
   if (saved.state === 'ok') {
-    status.replaceChildren(h('p', {}, keep() ? 'Saved. These will come back for a short review tomorrow.' : ''));
-    if (load().state !== 'ok') failed();
+    if (keep()) kept();
+    else failed();
     return;
   }
   const offer = h('div', { class: 'notice stack' },
-    h('h2', {}, 'Keep your progress?'),
-    h('p', {}, 'This saves one cookie on this device with your lessons and review dates. It has no name or tracking in it, and you can delete it any time.'),
+    h('h2', {}, `Unlock ${unlockedText(fresh)}?`),
+    h('p', {}, 'To keep your progress and cards, this saves one cookie on this device. It holds your lessons and how well you know each card. It has no name or tracking in it, and you can delete it any time.'),
     button('Save my progress on this device', () => {
-      if (keep()) status.replaceChildren(h('p', {}, 'Saved. These will come back for a short review tomorrow.'));
+      if (keep()) kept();
       else failed();
     }));
   status.append(offer);
@@ -147,6 +165,7 @@ function finish(): void {
 
 function warmUp(): void {
   if (load().state !== 'ok') return;
+  const known = new Set(current().items.keys());
   for (const n of dueItems(current(), today()).slice(0, 3)) {
     const item = items.get(n)!;
     steps.push((next) => choose(item, false, (right) => {
@@ -155,7 +174,7 @@ function warmUp(): void {
         if (state) p.items.set(n, afterReview(state, right, today()));
       });
       next();
-    }));
+    }, known));
   }
 }
 

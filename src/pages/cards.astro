@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Cards · Burmese from zero">
+  <div class="stack wide">
+    <header class="stack">
+      <h1>Cards</h1>
+      <p id="intro">Each lesson you finish unlocks cards for its words and letters. They come back just before you’re likely to forget them.</p>
+      <noscript><p>Cards need JavaScript.</p></noscript>
+      <div id="study" class="stack"></div>
+    </header>
+    <section class="stack" id="word" aria-labelledby="word-title"><h2 id="word-title">Words</h2></section>
+    <section class="stack" id="letter" aria-labelledby="letter-title"><h2 id="letter-title">Letters</h2></section>
+  </div>
+</Base>
+
+<script>
+  import '../scripts/deck.ts';
+</script>

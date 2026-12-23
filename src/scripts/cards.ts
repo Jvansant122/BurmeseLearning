@@ -1,21 +1,10 @@
-/** Screens shared by lessons and reviews. */
+/** Screens shared by lessons and card reviews. */
 import { face, meaning, wordByN, type Item } from '../lib/catalog.ts';
 import { choices } from '../lib/quiz.ts';
+import { h, pair, type Child } from './dom.ts';
 import { load, save } from './store.ts';
 
-type Child = Node | string | null | undefined | false;
-
-export function h<K extends keyof HTMLElementTagNameMap>(
-  tag: K, attrs: Record<string, string> = {}, ...children: Child[]
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
-  el.append(...children.filter((c): c is Node | string => !!c));
-  return el;
-}
-
-export const pair = (my: string, say: string, big = false) =>
-  h('span', { class: big ? 'pair big' : 'pair' }, h('span', { lang: 'my' }, my), h('span', { class: 'say' }, say));
+export { h, pair };
 
 export const button = (text: string, onClick: () => void, plain = false) => {
   const b = h('button', { type: 'button', class: plain ? 'button plain' : 'button' }, text);
@@ -66,43 +55,51 @@ function question(item: Item, toBurmese: boolean): string {
 /**
  * Multiple choice. `toBurmese` asks for the Burmese; otherwise for the meaning.
  * Letter questions leave out the pronunciation, because it is the answer.
+ * On a card, `known` holds the unlocked items. Cards also offer "I don't know",
+ * because a lucky guess would hide the card for longer than it should.
  */
-export function choose(item: Item, toBurmese: boolean, done: (right: boolean) => void): void {
+export function choose(item: Item, toBurmese: boolean, done: (right: boolean) => void, known?: ReadonlySet<number>): void {
   const letter = item.type === 'letter';
   const front = (i: Item) => (i.type === 'letter' ? h('span', { lang: 'my' }, i.show) : pair(face(i), i.say));
   const feedback = h('p', { role: 'status' });
   const list = h('div', { class: 'options' });
   let answered = false;
+  let unsure: HTMLElement | null = null;
 
-  choices(item).forEach((option) => {
-    const mark = h('span', { class: 'mark' });
-    const b = h('button', { type: 'button', class: 'option' }, toBurmese ? front(option) : h('span', {}, meaning(option)), mark);
-    b.addEventListener('click', () => {
-      if (answered) return;
-      answered = true;
-      const right = option.n === item.n;
-      for (const other of list.querySelectorAll('button')) other.disabled = true;
-      const correct = list.querySelector<HTMLElement>('[data-right]')!;
-      correct.classList.add('right');
-      correct.querySelector('.mark')!.textContent = right ? 'Correct' : 'This one';
-      if (!right) { b.classList.add('wrong'); mark.textContent = 'Not this'; }
-      feedback.textContent = right ? 'Correct.' : `It’s “${toBurmese ? item.say : meaning(item)}”. You’ll see it again soon.`;
-      revealSay();
-      const next = button('Continue', () => done(right));
-      stage.append(next);
-      next.focus({ preventScroll: true });
-      next.scrollIntoView({ block: 'nearest' });
-    });
+  const answer = (picked: HTMLElement | null) => {
+    if (answered) return;
+    answered = true;
+    const correct = list.querySelector<HTMLElement>('[data-right]')!;
+    const right = picked === correct;
+    for (const other of list.querySelectorAll('button')) other.disabled = true;
+    correct.classList.add('right');
+    correct.querySelector('.mark')!.textContent = right ? 'Correct' : 'This one';
+    if (picked && !right) { picked.classList.add('wrong'); picked.querySelector('.mark')!.textContent = 'Not this'; }
+    feedback.textContent = right ? 'Correct.' : `It’s “${toBurmese ? item.say : meaning(item)}”. You’ll see it again soon.`;
+    revealSay();
+    unsure?.remove();
+    const next = button('Continue', () => done(right));
+    stage.append(next);
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest' });
+  };
+
+  choices(item, Math.random, known).forEach((option) => {
+    const b = h('button', { type: 'button', class: 'option' },
+      toBurmese ? front(option) : h('span', {}, meaning(option)), h('span', { class: 'mark' }));
+    b.addEventListener('click', () => answer(b));
     if (option.n === item.n) b.dataset['right'] = '';
     list.append(b);
   });
 
+  if (known) unsure = button('I don’t know', () => answer(null), true);
   show(
     h('h2', {}, question(item, toBurmese)),
     h('div', { class: 'tile' }, toBurmese
       ? h('span', { class: 'means' }, meaning(item))
       : letter ? h('span', { class: 'pair big' }, h('span', { lang: 'my' }, item.show)) : pair(face(item), item.say, true)),
     list,
+    unsure,
     feedback,
   );
 }

@@ -50,6 +50,15 @@ test('lessons have unique ids and cookie slots', () => {
   assert.ok(units.every((u) => u.lessons.every((l) => l.id.startsWith(`${u.id}-`))));
 });
 
+test('card answers come from unlocked cards when there are enough', () => {
+  const known = new Set(lessons.slice(0, 4).flatMap((l) => [...l.words, ...l.letters]));
+  for (const n of known) {
+    const options = choices(items.get(n)!, Math.random, known);
+    assert.equal(options.length, 4, `item ${n}`);
+    if (items.get(n)!.type === 'word') assert.ok(options.every((o) => known.has(o.n)), `item ${n}`);
+  }
+});
+
 test('every question has four different, unambiguous answers', () => {
   for (const item of items.values()) {
     const options = choices(item);

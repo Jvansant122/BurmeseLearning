@@ -6,6 +6,8 @@ import { recordDay } from '../lib/progress.ts';
 import { afterReview, dayNumber, unlocked } from '../lib/schedule.ts';
 import { button, choose, h, meet, pair, recall, setTrack, setupSayToggle, show } from './cards.ts';
 import { to } from '../lib/url.ts';
+import { order } from './build.ts';
+import type { Build } from '../data/build.ts';
 import { toneGuide } from './tones.ts';
 import { current, load, save } from './store.ts';
 
@@ -44,6 +46,18 @@ function addGroup(run: (item: Item, done: (right: boolean) => void) => void, gro
   const marker: Step = (next) => next();
   const end = () => steps.indexOf(marker);
   for (const item of shuffle(group)) steps.push(ask(run, item, end));
+  steps.push(marker);
+}
+
+/** A sentence that went wrong comes back after the others. */
+const arrange = (b: Build, groupEnd: () => number): Step => (next) => order(b, (right) => {
+  if (!right) steps.splice(Math.max(groupEnd(), at), 0, arrange(b, groupEnd));
+  next();
+});
+
+function addBuilds(builds: Build[]): void {
+  const marker: Step = (next) => next();
+  for (const b of builds) steps.push(arrange(b, () => steps.indexOf(marker)));
   steps.push(marker);
 }
 
@@ -204,6 +218,7 @@ if (letters.length) {
   addGroup(toBurmese, letters);
 }
 addGroup(recall, words);
+if (lesson.builds) addBuilds(lesson.builds);
 if (lesson.dialogue) steps.push(dialogue);
 if (lesson.unit.lessons.at(-1)!.id === lesson.id) steps.push(task);
 steps.push(() => void finish());

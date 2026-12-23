@@ -1,0 +1,44 @@
+---
+import { to } from '../lib/url.ts';
+import Base from '../layouts/Base.astro';
+import Pair from '../layouts/Pair.astro';
+import { units } from '../data/course.ts';
+
+const withPatterns = units
+  .map((unit) => ({ unit, lessons: unit.lessons.filter((l) => l.note.pattern) }))
+  .filter((u) => u.lessons.length);
+const pieces = (text: string) => text.split(/([\u1000-\u109F]+)/);
+---
+<Base title="Grammar · Burmese from zero">
+  <div class="stack wide">
+    <header class="stack">
+      <h1>Grammar</h1>
+      <p>Every sentence pattern in the course, in the order you’ll meet it. Each lesson teaches one at most, then you build sentences with it.</p>
+    </header>
+    {withPatterns.map(({ unit, lessons }) => (
+      <section class="stack">
+        <h2>Unit {unit.id}: {unit.title}</h2>
+        {lessons.map(({ id, title, note, builds }) => (
+          <article class="stack" id={id}>
+            <h3>{pieces(note.title).map((t, i) => (i % 2 ? <span lang="my">{t}</span> : t))}</h3>
+            <p class="pattern">{pieces(note.pattern!).map((t, i) => (i % 2 ? <span lang="my">{t}</span> : t))}</p>
+            <p>{pieces(note.body).map((t, i) => (i % 2 ? <span lang="my">{t}</span> : t))}</p>
+            {builds && (
+              <ul class="words">
+                {builds.map((b) => (
+                  <li><Pair my={b.tiles.map((t) => t.my).join('')} say={b.tiles.map((t) => t.say).join(' ')} /><p>{b.en}</p></li>
+                ))}
+              </ul>
+            )}
+            <a class="small" href={to(`lesson/${id}/`)}>Lesson: {title}</a>
+          </article>
+        ))}
+      </section>
+    ))}
+  </div>
+</Base>
+
+<style>
+  article { border-top: 1px solid var(--line); padding-top: 1rem; gap: 0.6rem; }
+  .pattern { font-weight: 600; color: var(--say); }
+</style>

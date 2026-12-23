@@ -24,7 +24,7 @@ export function shownTone(syllable: string): Tone {
 export function spelledTones(my: string): Tone[] {
   const text = my.replace(/\u1004\u103A\u1039/g, '\u1004\u103A').replace(/\u1039/g, '\u103A').replace(/\u103A\u103B/g, '\u103A\u1000\u103B');
   // A letter carrying ် closes the syllable before it.
-  const syllables = text.match(/[\u1000-\u1021][\u102B-\u1038\u103B-\u103E]*\u103A?[\u1037\u1038]*(?:[\u1000-\u1021]\u1037?\u103A[\u1037\u1038]*)*/g) ?? [];
+  const syllables = text.match(/[\u1000-\u1021\u1025][\u102B-\u1038\u103B-\u103E]*\u103A?[\u1037\u1038]*(?:[\u1000-\u1021]\u1037?\u103A[\u1037\u1038]*)*/g) ?? [];
   return syllables.map((s) => {
     if (s.includes('\u1038')) return 'high';
     if (s.includes('\u1037')) return 'creaky';

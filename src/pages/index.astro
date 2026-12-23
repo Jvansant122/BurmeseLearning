@@ -30,6 +30,8 @@ import { units } from '../data/course.ts';
       <p><a href={to('words/#guide')}>How to read the pronunciation</a></p>
     </section>
 
+    <p>Looking something up? See the <a href={to('words/')}>words by topic</a> or the <a href={to('grammar/')}>grammar</a>.</p>
+
     {units.map((unit) => (
       <section class="unit" aria-labelledby={`unit-${unit.id}`}>
         <h2 id={`unit-${unit.id}`}><span class="quiet">Unit {unit.id}</span> {unit.title}</h2>

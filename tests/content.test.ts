@@ -4,10 +4,13 @@ import { emptyProgress } from '../src/lib/progress.ts';
 import { canRead, lettersIn } from '../src/lib/reading.ts';
 import { words } from '../src/data/words.ts';
 import { letters, rareLetters } from '../src/data/letters.ts';
-import { lessons, units } from '../src/data/course.ts';
+import { lessons, units, type Lesson } from '../src/data/course.ts';
 import { items, wordByN } from '../src/lib/catalog.ts';
+import { isRight } from '../src/data/build.ts';
 import { choices } from '../src/lib/quiz.ts';
 import { plain, shownTone, spelledTones } from '../src/lib/tone.ts';
+
+const tilesOf = (l: Lesson) => (l.builds ?? []).flatMap((b) => [...b.tiles, ...(b.extra ? [b.extra] : [])]);
 
 const unique = (list: unknown[]) => new Set(list).size === list.length;
 
@@ -71,9 +74,10 @@ test('every question has four different, unambiguous answers', () => {
 });
 
 test('tone marks agree with the Burmese spelling', () => {
+  const odd = new Set(words.filter((w) => w.irregular).map((w) => w.my));
   const lines = [
     ...words.filter((w) => !w.irregular),
-    ...lessons.flatMap((l) => [...(l.dialogue ?? []), ...(l.note.parts ?? [])]),
+    ...lessons.flatMap((l) => [...(l.dialogue ?? []), ...(l.note.parts ?? []), ...tilesOf(l)]).filter((t) => !odd.has(t.my)),
     ...letters.filter((l) => l.say !== 'k').map((l) => ({ my: l.show, say: l.say })),
   ];
   for (const { my, say } of lines) {
@@ -108,4 +112,34 @@ test('a word can be read once each of its letters is known, from Unit 4 on', () 
   assert.ok(canRead(water, p));
   p.items.delete(241);
   assert.ok(!canRead(water, p), 'one sign is still unknown');
+});
+
+test('sentences use only what has been taught, and check correctly', () => {
+  let taught = '';
+  for (const l of lessons) {
+    taught += [...l.words.map((n) => wordByN.get(n)!), ...(l.note.parts ?? [])].map((x) => x.my).join(' ') + ' ';
+    for (const b of l.builds ?? []) {
+      for (const t of [...b.tiles, ...(b.extra ? [b.extra] : [])]) {
+        assert.ok(t.my && t.say, `${l.id} ${b.en}`);
+        assert.ok(taught.includes(t.my), `${l.id}: ${t.my} is not taught yet`);
+      }
+      assert.ok(b.tiles.length > 2, `${l.id} ${b.en}`);
+      assert.ok(isRight(b, b.tiles));
+      assert.ok(!isRight(b, [...b.tiles].reverse()), `${l.id} ${b.en}`);
+      assert.ok(!b.extra || !b.tiles.some((t) => t.my === b.extra!.my), `${l.id} ${b.en} extra`);
+      for (const order of b.also ?? []) {
+        assert.deepEqual([...order].sort((x, y) => x - y), b.tiles.map((_, i) => i), `${l.id} ${b.en}`);
+      }
+    }
+  }
+});
+
+test('from Unit 9, each unit is a ten-word section that practises a pattern', () => {
+  const sections = units.filter((u) => u.id > 8);
+  assert.equal(sections.length, 10);
+  for (const u of sections) {
+    assert.equal(u.lessons.flatMap((l) => l.words).length, 10, `unit ${u.id}`);
+    assert.ok(u.lessons.every((l) => l.builds), `unit ${u.id}`);
+    assert.ok(u.lessons.some((l) => l.note.pattern), `unit ${u.id}`);
+  }
 });

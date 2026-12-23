@@ -56,6 +56,12 @@ async function play(page, until, { missFirst = false } = {}) {
       if (missed) await page.locator('.option[data-right]').click();
       else { await page.locator('.option:not([data-right])').first().click(); missed = true; await shot(page, 'missed'); }
       await page.getByRole('button', { name: 'Continue' }).click();
+    } else if (await page.locator('.bank').count()) {
+      const pieces = await page.locator('.piece[data-at]').count();
+      for (let at = 0; at < pieces; at++) await page.locator(`.piece[data-at="${at}"]`).click();
+      await page.getByRole('button', { name: 'Check' }).click();
+      await page.getByText('Correct.').waitFor();
+      await page.getByRole('button', { name: 'Continue' }).click();
     } else if (await page.getByRole('button', { name: 'Show the answer' }).count()) {
       await page.getByRole('button', { name: 'Show the answer' }).click();
       await page.getByRole('button', { name: 'I remembered it' }).click();
@@ -362,7 +368,7 @@ test('blocked cookies are explained and don’t break the lesson', async () => {
 
 test('every link and file on the main pages exists', async () => {
   const seen = new Set();
-  for (const path of ['/', '/words/', '/letters/', '/cards/', '/quick/', '/review/', '/progress/', '/lesson/1-1/']) {
+  for (const path of ['/', '/words/', '/grammar/', '/letters/', '/cards/', '/quick/', '/review/', '/progress/', '/lesson/1-1/', '/lesson/18-3/']) {
     const html = await (await fetch(BASE + path)).text();
     for (const [, url] of html.matchAll(/(?:href|src)="([^"#]+)/g)) seen.add(new URL(url, BASE + path).href);
   }
@@ -392,7 +398,7 @@ test('works by keyboard alone', async () => {
 
 test('no page scrolls sideways, even on a small phone', async () => {
   const page = await phone({ viewport: { width: 320, height: 640 } });
-  for (const path of ['/', '/words/', '/letters/', '/cards/', '/quick/', '/review/', '/progress/', '/lesson/1-1/']) {
+  for (const path of ['/', '/words/', '/grammar/', '/letters/', '/cards/', '/quick/', '/review/', '/progress/', '/lesson/1-1/', '/lesson/18-3/']) {
     await page.goto(BASE + path);
     await page.evaluate(() => document.fonts.ready);
     await shot(page, `narrow-${path.replace(/\W/g, '') || 'home'}`, true);
@@ -446,6 +452,47 @@ test('the first lesson explains tone, and search ignores the marks', async () =>
   await page.locator('#find').fill('nee');
   assert.equal(await page.locator('[data-find]:visible').filter({ hasText: 'Near' }).count(), 1);
   await shot(page, 'nee');
+  await page.context().close();
+});
+
+test('building a sentence: wrong order, taking a tile back, and another right order', async () => {
+  const page = await phone();
+  await page.goto(`${BASE}/lesson/10-2/`);
+  await play(page, 'Build the sentence');
+  const piece = (at) => page.locator(`.piece[data-at="${at}"]`);
+  assert.ok(await page.getByRole('button', { name: 'Check' }).isDisabled());
+  await piece(1).click();
+  await piece(1).click();
+  assert.equal(await page.locator('.line .piece').count(), 0, 'a tile can be taken back');
+  await piece(4).click();
+  await shot(page, 'build-part');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByText('Not quite').waitFor();
+  await shot(page, 'build-wrong');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  for (let i = 0; i < 2; i++) {
+    for (let at = 0; at < await page.locator('.piece[data-at]').count(); at++) await piece(at).click();
+    await page.getByRole('button', { name: 'Check' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
+  await page.getByText('Rice and curry, please').waitFor();
+  for (const at of [2, 1, 0, 3, 4]) await piece(at).click();
+  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByText('Correct.').waitFor();
+  await shot(page, 'build-right');
+  await page.context().close();
+});
+
+test('a new section lesson plays to the end and unlocks its cards', async () => {
+  const page = await phone();
+  await page.goto(`${BASE}/lesson/18-3/`);
+  await play(page, 'Lesson done');
+  await page.getByRole('button', { name: 'Save my progress' }).click();
+  await page.getByText('You unlocked 3 word cards').waitFor();
+  await page.goto(`${BASE}/words/`);
+  await shot(page, 'words-jump');
+  await page.goto(`${BASE}/grammar/`);
+  await shot(page, 'grammar');
   await page.context().close();
 });
 

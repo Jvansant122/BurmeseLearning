@@ -9,6 +9,7 @@ import { toneRows } from '../data/tones.ts';
 const guide = [
   ['ah, ee, oo', 'father, see, too'],
   ['ay, eh, aw, oh', 'say, bed, saw, go'],
+  ['ai', 'aisle'],
   ['ow', 'cow, never as in “low”'],
   ['uh', 'the quick, weak start of “about”'],
   ['hk, ht, hp, hs', 'k, t, p, s with a puff of air'],
@@ -24,6 +25,9 @@ const guide = [
       <label class="search"><span class="small quiet">Find a word</span>
         <input id="find" type="search" autocomplete="off" placeholder="English or Burmese" />
       </label>
+      <nav class="jump" id="jump" aria-label="Vocabulary sections">
+        {units.map((u) => <a href={`#unit-${u.id}`}>{u.title}</a>)}
+      </nav>
       <p id="none" role="status" class="quiet"></p>
     </header>
 
@@ -40,7 +44,7 @@ const guide = [
     </details>
 
     {units.map((unit) => (
-      <section data-unit>
+      <section data-unit id={`unit-${unit.id}`}>
         <h2>Unit {unit.id}: {unit.title}</h2>
         <ul class="words">
           {unit.lessons.flatMap((l) => l.words).map((n) => wordByN.get(n)!).map((w) => (
@@ -70,6 +74,7 @@ const guide = [
   const none = document.getElementById('none')!;
   find.addEventListener('input', () => {
     const want = plain(find.value.trim().toLowerCase()).replace(/'/g, '’');
+    document.getElementById('jump')!.hidden = want !== '';
     let shown = 0;
     for (const unit of document.querySelectorAll<HTMLElement>('[data-unit]')) {
       let any = false;

@@ -6,6 +6,7 @@ is no audio yet.
 
 **The Burmese is a draft.** A native speaker has not checked it. Phrases marked
 `check: true` in `src/data/words.ts` were not confirmed in a reliable source.
+The practice sentences and dialogues in Units 9 to 18 were written for this site.
 
 ## Run it
 
@@ -47,6 +48,13 @@ that needs a full answer history, which does not fit in a cookie.
 Each word and letter has a number, `n`, and each lesson has a `bit`. Saved
 progress refers to them, so **never change, reuse or renumber one**. Fixing the
 Burmese, pronunciation or English of an item is always safe.
+
+A lesson can have `builds`: sentences the learner puts in order from tiles, written
+as `Burmese|pronunciation` pairs. `npm test` fails if a sentence uses something not
+taught yet. A note with a `pattern` also appears on the Grammar page.
+
+Units 9 to 18 are in `src/data/sections.ts`. They use every remaining word number
+but 196 to 199, and there are ten lesson slots left (54 to 63).
 
 To add a word, give it the next free `n` below 200 and list it in one lesson.
 `npm test` fails if an item is incomplete, duplicated or left out of the lessons.

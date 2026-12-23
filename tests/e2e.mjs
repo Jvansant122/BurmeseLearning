@@ -47,6 +47,8 @@ async function reveal(page) {
 async function play(page, until, { missFirst = false } = {}) {
   let missed = !missFirst;
   const seen = new Set();
+  // The page shows a plain heading until its script has loaded.
+  await page.locator('#stage button, #stage .button').first().waitFor();
   for (let i = 0; i < 120; i++) {
     const title = await page.locator('#stage h1, #stage h2').first().textContent();
     if (shots && !seen.has(title)) { seen.add(title); await shot(page, `step-${seen.size}-${title.replace(/\W+/g, '-')}`); }

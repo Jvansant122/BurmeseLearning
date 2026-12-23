@@ -25,7 +25,7 @@ export const letters: Letter[] = [
   { n: 201, kind: 'consonant', show: 'မ', say: 'mạh', sound: 'm, as in map', eg: 0 },
   { n: 202, kind: 'consonant', show: 'လ', say: 'lạh', sound: 'l, as in let', eg: 1 },
   { n: 203, kind: 'consonant', show: 'ပ', say: 'pạh', sound: 'p, no puff of air', eg: 5, note: 'Inside a phrase it often softens to b, as it does here.' },
-  { n: 204, kind: 'consonant', show: 'တ', say: 'tạh', sound: 't, no puff of air', eg: 4, note: 'Inside a phrase it often softens to d. This phrase has both sounds.' },
+  { n: 204, kind: 'consonant', show: 'တ', say: 'tạh', sound: 't, no puff of air', eg: 5, note: 'Inside a phrase it often softens to d, as it does here.' },
   { n: 205, kind: 'consonant', show: 'န', say: 'nạh', sound: 'n, as in net', eg: 13 },
   { n: 206, kind: 'consonant', show: 'ခ', say: 'hkạh', sound: 'k with a puff of air', eg: 11 },
   { n: 207, kind: 'consonant', show: 'ရ', say: 'yạh', sound: 'y', eg: 5 },

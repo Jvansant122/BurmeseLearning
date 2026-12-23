@@ -366,7 +366,7 @@ export const units: Unit[] = [
         dialogue: [
           { who: 'A', my: 'အိမ်သာဘယ်မှာလဲ', say: 'ayn-thah beh-hmah-léh', en: 'Where’s the toilet?' },
           { who: 'B', my: 'ညာဘက်', say: 'nyah-beh’', en: 'Right' },
-          { who: 'A', my: 'ကျေးဇူးတင်ပါတယ်', say: 'jáy-zóo-tin-bah-deh', en: 'Thank you' },
+          { who: 'A', my: 'ကျေးဇူးပါ', say: 'jáy-zóo-bah', en: 'Thank you' },
           { who: 'B', my: 'ရပါတယ်', say: 'yạh-bah-deh', en: 'That’s fine' },
         ],
       },
@@ -418,7 +418,7 @@ export const units: Unit[] = [
           { who: 'A', my: 'နားမလည်ဘူး', say: 'náh-muh-leh-bóo', en: 'I don’t understand' },
           { who: 'A', my: 'ဖြည်းဖြည်းပြောပါ', say: 'hpyáy-byáy pyáw-bah', en: 'Speak slowly' },
           { who: 'B', my: 'ဟုတ်ကဲ့', say: 'hoh’-kẹh', en: 'Yes' },
-          { who: 'A', my: 'ကျေးဇူးတင်ပါတယ်', say: 'jáy-zóo-tin-bah-deh', en: 'Thank you' },
+          { who: 'A', my: 'ကျေးဇူးပါ', say: 'jáy-zóo-bah', en: 'Thank you' },
         ],
       },
     ],

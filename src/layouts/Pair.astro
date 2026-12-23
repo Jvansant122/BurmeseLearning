@@ -1,0 +1,5 @@
+---
+interface Props { my: string; say: string; big?: boolean }
+const { my, say, big = false } = Astro.props;
+---
+<span class:list={['pair', { big }]}><span lang="my">{my}</span><span class="say">{say}</span></span>

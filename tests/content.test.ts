@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { words } from '../src/data/words.ts';
+import { letters, rareLetters } from '../src/data/letters.ts';
+import { lessons, units } from '../src/data/course.ts';
+import { items, wordByN } from '../src/lib/catalog.ts';
+import { choices } from '../src/lib/quiz.ts';
+
+const unique = (list: unknown[]) => new Set(list).size === list.length;
+
+test('every item has its own slot', () => {
+  assert.ok(unique([...words, ...letters].map((i) => i.n)));
+  assert.ok(words.every((w) => w.n < 200));
+});
+
+test('every item is complete and uses Unicode Burmese in standard order', () => {
+  for (const w of words) {
+    assert.match(w.my, /^[\u1000-\u109F]+$/, `word ${w.n}`);
+    assert.equal(w.my, w.my.normalize('NFC'), `word ${w.n}`);
+    assert.ok(w.say && w.en, `word ${w.n}`);
+    assert.doesNotMatch(w.say, /[^a-z’ -]/, `word ${w.n} pronunciation`);
+  }
+  for (const l of letters) assert.ok(l.show && l.say && l.sound, `letter ${l.n}`);
+});
+
+test('every word and letter is taught exactly once', () => {
+  assert.deepEqual(lessons.flatMap((l) => l.words).sort((a, b) => a - b), words.map((w) => w.n));
+  assert.deepEqual(lessons.flatMap((l) => l.letters).sort((a, b) => a - b), letters.map((l) => l.n));
+});
+
+test('each letter example contains that letter or sign', () => {
+  for (const l of letters) {
+    const eg = wordByN.get(l.eg);
+    assert.ok(eg, `letter ${l.n} example`);
+    const parts = l.kind === 'consonant' ? [l.show] : [...l.show].slice(1);
+    for (const part of parts) assert.ok(eg.my.includes(part), `${l.show} in ${eg.my}`);
+  }
+});
+
+test('all 33 consonants are covered', () => {
+  const all = [...letters.filter((l) => l.kind === 'consonant'), ...rareLetters].map((l) => l.show);
+  assert.equal(new Set(all).size, 33);
+});
+
+test('lessons have unique ids and cookie slots', () => {
+  assert.ok(unique(lessons.map((l) => l.id)));
+  assert.ok(unique(lessons.map((l) => l.bit)));
+  assert.ok(lessons.every((l) => l.bit >= 0 && l.bit < 64));
+  assert.ok(units.every((u) => u.lessons.every((l) => l.id.startsWith(`${u.id}-`))));
+});
+
+test('every question has four different, unambiguous answers', () => {
+  for (const item of items.values()) {
+    const options = choices(item);
+    assert.equal(options.length, 4, `item ${item.n}`);
+    assert.ok(options.includes(item));
+    assert.ok(unique(options.map((o) => o.say)), `item ${item.n} sounds`);
+  }
+});

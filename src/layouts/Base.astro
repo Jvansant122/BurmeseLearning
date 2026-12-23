@@ -1,0 +1,57 @@
+---
+import '../styles/site.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Lessons and reviews hide the menu so there is one thing to do. */
+  focus?: boolean;
+}
+const { title, description = 'Learn Burmese from zero, with the pronunciation under every word.', focus = false } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const links = [
+  ['/', 'Lessons'],
+  ['/words', 'Words'],
+  ['/letters', 'Letters'],
+  ['/review', 'Review'],
+  ['/progress', 'Progress'],
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content={description} />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+  </head>
+  <body>
+    {!focus && (
+      <nav class="bar" aria-label="Main">
+        <ul>
+          {links.map(([href, label]) => <li><a href={href} aria-current={path === href ? 'page' : undefined}>{label}</a></li>)}
+        </ul>
+      </nav>
+    )}
+    <main class="page">
+      <p class="notice bad" id="damaged" hidden>
+        Your saved progress can’t be read, so nothing new is being saved. <a href="/progress">Restore a backup or start again</a>.
+      </p>
+      <slot />
+      {!focus && (
+        <p class="foot small quiet">
+          The Burmese and pronunciations are a draft. A native speaker hasn’t checked them yet.
+        </p>
+      )}
+    </main>
+    <script>
+      import { load, renew } from '../scripts/store.ts';
+      const saved = load();
+      if (saved.state === 'damaged') document.getElementById('damaged')!.hidden = false;
+      if (saved.state === 'ok') document.body.classList.toggle('hide-say', saved.progress.hideSay);
+      renew();
+    </script>
+  </body>
+</html>

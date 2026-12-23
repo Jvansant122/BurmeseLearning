@@ -17,14 +17,15 @@ const clash = (a: Item, b: Item): boolean =>
 
 /**
  * The right answer plus up to three wrong ones, shuffled. Wrong answers come
- * from what was taught closest to this item, so they are never far ahead.
+ * from what was taught closest to this item, so they are never far ahead. With
+ * `known`, those come first, so a card can't be solved by spotting strangers.
  */
-export function choices(item: Item, random = Math.random): Item[] {
+export function choices(item: Item, random = Math.random, known?: ReadonlySet<number>): Item[] {
   const home = taughtIn.get(item.n) ?? 0;
   const pool = shuffle([...items.values()], random)
     .filter((other) => other.type === item.type && !clash(item, other) &&
       (item.type !== 'letter' || other.type !== 'letter' || (item.kind === 'consonant') === (other.kind === 'consonant')))
-    .sort((a, b) => distance(a, home) - distance(b, home));
+    .sort((a, b) => Number(known?.has(b.n) ?? 0) - Number(known?.has(a.n) ?? 0) || distance(a, home) - distance(b, home));
   const picked: Item[] = [];
   for (const other of pool) {
     if (picked.length === 3) break;

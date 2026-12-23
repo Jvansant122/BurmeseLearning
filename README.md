@@ -27,9 +27,19 @@ npm run build && npm run test:e2e   # the built site in a phone-sized browser
 | --- | --- |
 | `src/data/` | All words, letters, units and lessons |
 | `src/lib/progress.ts` | The saved-progress format |
-| `src/lib/schedule.ts` | When items come back for review |
+| `src/lib/schedule.ts` | When cards come back |
+| `src/scripts/deck.ts` | The Cards page |
 | `src/scripts/` | Lesson and review screens |
 | `src/lib/tone.ts` | The tone marks, and how they follow from the spelling |
+
+## Cards
+
+Finishing a lesson unlocks its words and letters as cards. Every card is a
+question with four answers, and wrong answers are drawn from unlocked cards first.
+
+`src/lib/schedule.ts` decides when a card comes back, using FSRS-6 with its default
+weights and a 90% chance of remembering. The weights are not tuned to the learner:
+that needs a full answer history, which does not fit in a cookie.
 
 ## Changing lessons
 
@@ -45,9 +55,9 @@ To add a word, give it the next free `n` below 200 and list it in one lesson.
 ## Saved progress
 
 Progress is one cookie, set only after the learner chooses to save. It holds
-finished lessons, review dates, days studied and the pronunciation setting, and is
-renewed on every visit. Learners who finish everything use about 750 of the 4,096
-characters available.
+finished lessons, the state of each card, days studied and the pronunciation
+setting, and is renewed on every visit. Learners who finish everything use about
+1,500 of the 4,096 characters available.
 
 Safari deletes cookies made by a page after seven days without a visit, unless the
 site was added to the Home Screen. The Progress page says so and offers a backup

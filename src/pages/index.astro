@@ -99,7 +99,7 @@ import { units } from '../data/course.ts';
           : 'Start with a short review, then go on to something new.'
         : lesson ? 'You’re up to date. Ready for something new?' : 'You’ve finished every lesson. Reviews will keep it fresh.';
       if (due) {
-        main.textContent = `Review ${due} ${due === 1 ? 'item' : 'items'}`;
+        main.textContent = `Study ${due} ${due === 1 ? 'card' : 'cards'}`;
         if (lesson) { other.hidden = false; other.href = lesson.href; other.textContent = lesson.text; }
       } else if (lesson) {
         main.href = lesson.href; main.textContent = lesson.text;

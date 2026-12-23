@@ -1,14 +1,18 @@
-import { items, type Item } from '../lib/catalog.ts';
-import { dueItems, REVIEW_SIZE } from '../lib/due.ts';
+import { items } from '../lib/catalog.ts';
+import { dueItems, REVIEW_SIZE, type Deck } from '../lib/due.ts';
 import { recordDay } from '../lib/progress.ts';
 import { shuffle } from '../lib/quiz.ts';
-import { afterReview, dayNumber } from '../lib/schedule.ts';
-import { button, choose, h, recall, setTrack, setupSayToggle, show } from './cards.ts';
+import { afterReview, dayNumber, dueDay } from '../lib/schedule.ts';
+import { button, choose, h, setTrack, setupSayToggle, show } from './cards.ts';
 import { to } from '../lib/url.ts';
 import { current, load, save } from './store.ts';
 
 const today = () => dayNumber(new Date());
 const progress = current();
+const asked = new URLSearchParams(location.search).get('deck');
+const deck: Deck | undefined = asked === 'word' || asked === 'letter' ? asked : undefined;
+const cards = [...progress.items.keys()].filter((n) => items.has(n) && (!deck || items.get(n)!.type === deck));
+const known = new Set(progress.items.keys());
 
 function start(list: number[], counts: boolean): void {
   document.getElementById('review-top')!.hidden = false;
@@ -19,7 +23,7 @@ function start(list: number[], counts: boolean): void {
     const card = queue[at++];
     if (!card) return finish(counts);
     const { item, first } = card;
-    const answer = (right: boolean) => {
+    choose(item, first ? Math.random() < 0.5 : false, (right) => {
       // Only the first answer counts. Repeats in the same sitting are practice.
       if (first && counts) {
         save((p) => {
@@ -30,45 +34,41 @@ function start(list: number[], counts: boolean): void {
       }
       if (!right) queue.push({ item, first: false });
       step();
-    };
-    if (harder(item)) recall(item, answer);
-    else choose(item, first ? Math.random() < 0.5 : false, answer);
+    }, known);
   };
   step();
 }
 
-/** Words move from picking an answer to recalling it once they are familiar. */
-const harder = (item: Item) => item.type === 'word' && (progress.items.get(item.n)?.stage ?? 0) >= 2;
-
 function finish(counted: boolean): void {
   setTrack(1, 1);
-  const more = counted ? dueItems(current(), today()).length : 0;
+  const more = counted ? dueItems(current(), today(), deck).length : 0;
   show(
     h('h1', {}, 'Review done'),
-    h('p', {}, more ? 'That’s plenty for one sitting. There is a little more whenever you want it.' : 'Anything you missed comes back tomorrow. The rest will wait longer.'),
+    h('p', {}, more ? 'That’s plenty for one sitting. There is a little more whenever you want it.' : 'Cards you missed come back sooner. The rest will wait longer.'),
     h('a', { class: 'button', href: to() }, 'Back to lessons'),
-    more ? h('a', { class: 'button plain', href: to('review/') }, 'Keep going') : null,
+    more
+      ? h('a', { class: 'button plain', href: to(deck ? `review/?deck=${deck}` : 'review/') }, 'Keep going')
+      : h('a', { class: 'button plain', href: to('cards/') }, 'See your cards'),
   );
 }
 
-const due = dueItems(progress, today()).slice(0, REVIEW_SIZE);
-const known = [...progress.items.keys()].filter((n) => items.has(n));
+const due = dueItems(progress, today(), deck).slice(0, REVIEW_SIZE);
 
 setupSayToggle();
-if (load().state !== 'ok' || known.length === 0) {
+if (load().state !== 'ok' || cards.length === 0) {
   show(
-    h('h1', {}, 'Nothing to review yet'),
-    h('p', {}, 'Finish a lesson and save your progress. The words come back here just before you’re likely to forget them.'),
+    h('h1', {}, 'No cards unlocked yet'),
+    h('p', {}, 'Finish a lesson and save your progress. Its words and letters become cards that come back just before you’re likely to forget them.'),
     h('a', { class: 'button', href: to() }, 'Go to lessons'),
   );
 } else if (due.length) {
   start(shuffle(due), true);
 } else {
-  const next = Math.min(...known.map((n) => progress.items.get(n)!.due)) - today();
+  const next = Math.min(...cards.map((n) => dueDay(progress.items.get(n)!))) - today();
   show(
     h('h1', {}, 'You’re up to date'),
     h('p', {}, `Your next review is ${next === 1 ? 'tomorrow' : `in ${next} days`}.`),
     h('a', { class: 'button', href: to() }, 'Go to lessons'),
-    button('Practise anyway', () => start(shuffle(known).slice(0, 10), false), true),
+    button('Practise anyway', () => start(shuffle(cards).slice(0, 10), false), true),
   );
 }

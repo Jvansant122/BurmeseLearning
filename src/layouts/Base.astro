@@ -14,7 +14,7 @@ const links = [
   ['', 'Lessons'],
   ['words/', 'Words'],
   ['letters/', 'Letters'],
-  ['review/', 'Review'],
+  ['cards/', 'Cards'],
   ['progress/', 'Progress'],
 ];
 ---
@@ -34,7 +34,7 @@ const links = [
     {!focus && (
       <nav class="bar" aria-label="Main">
         <ul>
-          {links.map(([page, label]) => <li><a href={to(page)} aria-current={path === to(page) ? 'page' : undefined}>{label}</a></li>)}
+          {links.map(([page, label]) => <li><a href={to(page)} aria-current={path === to(page) ? 'page' : page === 'cards/' && path === to('review/') ? 'true' : undefined}>{label}</a></li>)}
         </ul>
       </nav>
     )}

@@ -67,7 +67,7 @@ test('a beginner finishes the first lesson, saves, and comes back', async () => 
   await play(page, 'Lesson done', { missFirst: true });
   assert.equal(await saved(page), undefined, 'nothing is saved before asking');
   await page.getByRole('button', { name: 'Save my progress' }).click();
-  await page.getByText('Saved. These will come back').waitFor();
+  await page.getByText('Saved. You unlocked').waitFor();
   const cookie = await saved(page);
   assert.ok(cookie.expires * 1000 - Date.now() > 390 * 86_400_000, 'lasts about 400 days');
   assert.equal(cookie.path, '/BurmeseLearning/');
@@ -87,7 +87,7 @@ async function withLessonOne(options) {
   await page.goto(`${BASE}/lesson/1-1/`);
   await play(page, 'Lesson done');
   await page.getByRole('button', { name: 'Save my progress' }).click();
-  await page.getByText('Saved. These will come back').waitFor();
+  await page.getByText('Saved. You unlocked').waitFor();
   return page;
 }
 
@@ -97,10 +97,82 @@ test('reviews come due the next day and move further out', async () => {
   await page.getByText('Your next review is tomorrow.').waitFor();
   await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
   await page.goto(`${BASE}/`);
-  await page.getByRole('link', { name: 'Review 6 items' }).click();
+  await page.getByRole('link', { name: 'Study 6 cards' }).click();
   await play(page, 'Review done');
   await page.goto(`${BASE}/review/`);
-  await page.getByText('Your next review is in 3 days.').waitFor();
+  await page.getByText('Your next review is in 6 days.').waitFor();
+  await page.context().close();
+});
+
+test('finishing a lesson unlocks its word and letter cards', async () => {
+  const page = await phone();
+  await page.goto(`${BASE}/cards/`);
+  await page.getByText('0 of').first().waitFor();
+  assert.equal(await page.locator('.deck li').count(), 0);
+  await shot(page, 'cards-none', true);
+  await page.goto(`${BASE}/lesson/1-1/`);
+  await play(page, 'Lesson done');
+  await page.getByRole('heading', { name: 'Unlock 3 word cards and 3 letter cards?' }).waitFor();
+  await shot(page, 'unlock', true);
+  await page.getByRole('button', { name: 'Save my progress' }).click();
+  await page.getByText('You unlocked 3 word cards and 3 letter cards').waitFor();
+  await page.getByRole('link', { name: 'See your cards' }).click();
+  await page.locator('#word .deck li').first().waitFor();
+  assert.equal(await page.locator('#word .deck li').count(), 3);
+  assert.equal(await page.locator('#letter .deck li').count(), 3);
+  assert.equal(await page.getByText('Tomorrow').count(), 6);
+  await shot(page, 'cards-some', true);
+
+  await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
+  await page.reload();
+  await page.getByRole('link', { name: 'Study 6 cards' }).waitFor();
+  await shot(page, 'cards-due', true);
+  await page.getByRole('link', { name: 'Only letters' }).click();
+  await page.locator('.option').first().waitFor();
+  await shot(page, 'card-question');
+  await play(page, 'Review done');
+  await page.getByRole('link', { name: 'See your cards' }).click();
+  await page.getByRole('link', { name: 'Study 3 cards' }).waitFor();
+  assert.equal(await page.locator('#letter .ready').count(), 0);
+  assert.equal(await page.locator('#word .ready').count(), 3);
+  await page.context().close();
+});
+
+test('every card has four answers, and “I don’t know” brings it back', async () => {
+  const page = await withLessonOne();
+  await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
+  await page.goto(`${BASE}/review/`);
+  assert.equal(await page.locator('.option').count(), 4);
+  await page.getByRole('button', { name: 'I don’t know' }).click();
+  await page.getByText('You’ll see it again soon').waitFor();
+  assert.equal(await page.locator('.option.wrong').count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'I don’t know' }).count(), 0);
+  await shot(page, 'card-unsure');
+  let asked = 1;
+  await page.getByRole('button', { name: 'Continue' }).click();
+  while (await page.locator('.option').count()) {
+    asked++;
+    assert.equal(await page.locator('.option').count(), 4);
+    await page.locator('.option[data-right]').click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
+  assert.equal(asked, 7, 'six cards and one repeat');
+  await page.goto(`${BASE}/cards/`);
+  assert.equal(await page.getByText('Tomorrow').count(), 1);
+  assert.equal(await page.getByText('In 6 days').count(), 5);
+  await page.context().close();
+});
+
+test('progress saved before cards existed is kept', async () => {
+  const page = await phone();
+  await page.clock.setFixedTime(new Date(2026, 11, 31));
+  await page.context().addCookies([{ name: COOKIE, value: 'AQAAAgAAAAIBZAABAQAAAAAAAAAhZWFrwhE54A', domain: 'localhost', path: '/BurmeseLearning/' }]);
+  await page.goto(`${BASE}/cards/`);
+  assert.equal(await page.locator('#word .deck li').count(), 2);
+  await page.getByRole('link', { name: 'Study 2 cards' }).click();
+  await play(page, 'Review done');
+  await page.goto(`${BASE}/progress/`);
+  await page.getByText('1 lesson finished, 2 words').waitFor();
   await page.context().close();
 });
 
@@ -173,7 +245,7 @@ test('blocked cookies are explained and don’t break the lesson', async () => {
 
 test('every link and file on the main pages exists', async () => {
   const seen = new Set();
-  for (const path of ['/', '/words/', '/letters/', '/review/', '/progress/', '/lesson/1-1/']) {
+  for (const path of ['/', '/words/', '/letters/', '/cards/', '/review/', '/progress/', '/lesson/1-1/']) {
     const html = await (await fetch(BASE + path)).text();
     for (const [, url] of html.matchAll(/(?:href|src)="([^"#]+)/g)) seen.add(new URL(url, BASE + path).href);
   }
@@ -203,7 +275,7 @@ test('works by keyboard alone', async () => {
 
 test('no page scrolls sideways, even on a small phone', async () => {
   const page = await phone({ viewport: { width: 320, height: 640 } });
-  for (const path of ['/', '/words/', '/letters/', '/review/', '/progress/', '/lesson/1-1/']) {
+  for (const path of ['/', '/words/', '/letters/', '/cards/', '/review/', '/progress/', '/lesson/1-1/']) {
     await page.goto(BASE + path);
     await page.evaluate(() => document.fonts.ready);
     await shot(page, `narrow-${path.replace(/\W/g, '') || 'home'}`, true);

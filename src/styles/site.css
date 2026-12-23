@@ -114,6 +114,7 @@ h1:focus, h2:focus { outline: none; }
   background: var(--card); color: var(--ink); border: 2px solid var(--line); border-radius: var(--round);
   font: inherit; text-align: left; cursor: pointer;
 }
+.option > [lang='my'] { font-size: 1.8rem; line-height: 1.7; }
 .option:hover:enabled { border-color: var(--quiet); }
 .option:disabled { cursor: default; color: var(--ink); }
 .option.right { background: var(--right-bg); border-color: var(--right); }
@@ -135,3 +136,10 @@ h1:focus, h2:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 .tones li { display: grid; grid-template-columns: 5rem 1fr; gap: 1rem; align-items: center; border-top: 1px solid var(--line); padding: 0.4rem 0 0.7rem; }
+
+/* The Cards page */
+.deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.75rem; }
+#word .deck { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.deck li { display: grid; gap: 0.25rem; align-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 0.5rem 1rem 0.9rem; overflow-wrap: anywhere; }
+.deck .ready { border: 2px solid var(--gold); }
+.locked { border: 2px dashed var(--line); border-radius: var(--round); padding: 1rem 1.25rem; gap: 0.35rem; }

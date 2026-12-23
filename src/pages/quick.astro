@@ -1,0 +1,18 @@
+---
+import { to } from '../lib/url.ts';
+import Base from '../layouts/Base.astro';
+---
+<Base title="Quick rounds · Burmese from zero" focus>
+  <div class="row">
+    <a href={to('cards/')} class="small">Leave</a>
+    <div class="track" role="progressbar" aria-label="Round progress" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+    <button class="link small" id="toggle-say" type="button"></button>
+  </div>
+  <div id="stage" class="card">
+    <h1>Quick rounds</h1>
+    <noscript><p>Quick rounds need JavaScript.</p></noscript>
+  </div>
+</Base>
+<script>
+  import '../scripts/quick.ts';
+</script>

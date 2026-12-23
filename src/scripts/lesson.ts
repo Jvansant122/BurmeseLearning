@@ -108,6 +108,16 @@ function dialogue(next: () => void): void {
   );
 }
 
+function task(next: () => void): void {
+  show(
+    h('p', { class: 'quiet' }, `Unit ${lesson.unit.id} is done`),
+    h('h2', {}, 'Now use it for real'),
+    h('div', { class: 'tile' }, h('p', {}, lesson.unit.task)),
+    h('p', { class: 'quiet' }, 'Nobody to practise with? Say it out loud to yourself. It still counts.'),
+    button('Continue', next),
+  );
+}
+
 const cards = [...lesson.words, ...lesson.letters];
 
 const keep = () => save((p) => {
@@ -195,6 +205,7 @@ if (letters.length) {
 }
 addGroup(recall, words);
 if (lesson.dialogue) steps.push(dialogue);
+if (lesson.unit.lessons.at(-1)!.id === lesson.id) steps.push(task);
 steps.push(() => void finish());
 
 setupSayToggle();

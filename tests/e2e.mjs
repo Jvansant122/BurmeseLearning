@@ -135,7 +135,7 @@ test('finishing a lesson unlocks its word and letter cards', async () => {
   await page.getByRole('link', { name: 'Study 6 cards' }).waitFor();
   await shot(page, 'cards-due', true);
   await page.getByRole('link', { name: 'Only letters' }).click();
-  await page.locator('.option').first().waitFor();
+  await page.locator('.option').first().waitFor({ state: 'attached' }); // may still be behind “See the choices”;
   await shot(page, 'card-question');
   await play(page, 'Review done');
   await page.getByRole('link', { name: 'See your cards' }).click();
@@ -196,6 +196,87 @@ test('a card that asks for the Burmese waits before showing the choices', async 
   await page.addInitScript(() => { Math.random = () => 0.9; });
   await page.goto(`${BASE}/review/?deck=word`);
   assert.equal(await page.locator('.option:visible').count(), 4);
+  await page.context().close();
+});
+
+/** Finishes the given lessons in one browser. */
+async function withLessons(ids) {
+  const page = await withLessonOne();
+  for (const id of ids) {
+    await page.goto(`${BASE}/lesson/${id}/`);
+    await play(page, 'Lesson done');
+    await page.getByText('Saved. You unlocked').waitFor();
+  }
+  return page;
+}
+
+test('quick rounds repeat familiar words three times and leave the cards alone', async () => {
+  const page = await withLessonOne();
+  await page.goto(`${BASE}/cards/`);
+  assert.equal(await page.getByRole('link', { name: 'Quick rounds' }).count(), 0);
+  await page.goto(`${BASE}/quick/`);
+  await page.getByText('Quick rounds open soon').waitFor();
+  await page.goto(`${BASE}/lesson/1-2/`);
+  await play(page, 'Lesson done');
+  await page.goto(`${BASE}/cards/`);
+  await shot(page, 'cards-quick');
+  await page.getByRole('link', { name: 'Quick rounds' }).click();
+  await shot(page, 'quick-start');
+  let asked = 0;
+  for (let round = 1; round <= 3; round++) {
+    await page.getByRole('button', { name: `Start round ${round}` }).click();
+    while (await page.locator('.option').count()) {
+      asked++;
+      if (asked === 1) {
+        await page.locator('.option:not([data-right])').first().click();
+        await shot(page, 'quick-missed');
+        await page.getByRole('button', { name: 'Continue' }).click();
+      } else await page.locator('.option[data-right]').click();
+    }
+    await shot(page, `quick-${round}`);
+  }
+  await page.getByText('All three rounds done').waitFor();
+  assert.equal(asked, 19, 'six words three times, and one repeat');
+  await page.goto(`${BASE}/cards/`);
+  assert.equal(await page.getByText('Tomorrow').count(), await page.locator('.deck li').count());
+  await page.context().close();
+});
+
+test('the last lesson of a unit ends with something to do for real', async () => {
+  const page = await phone();
+  await page.goto(`${BASE}/lesson/1-3/`);
+  const seen = await play(page, 'Now use it for real');
+  await shot(page, 'task');
+  assert.ok(!seen.has('Lesson done'));
+  await page.goto(`${BASE}/lesson/1-2/`);
+  await play(page, 'Lesson done');
+  await page.context().close();
+});
+
+test('cards hide the pronunciation of words the learner can read', async () => {
+  // Water is ရေ: ရ comes in lesson 2-2 and ေ in 3-3. Hiding starts in Unit 4.
+  const page = await withLessons(['2-2', '3-1', '3-3', '4-1']);
+  await page.addInitScript(() => { Math.random = () => 0.9; });
+  await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
+  await page.goto(`${BASE}/review/?deck=word`);
+  let hidden = 0;
+  let shown = 0;
+  while (await page.locator('.option').count()) {
+    const hint = page.getByRole('button', { name: 'Show how it’s said' });
+    const say = page.locator('.tile .say');
+    const water = (await page.locator('.tile [lang=my]').textContent()) === 'ရေ';
+    if (await hint.count()) {
+      hidden++;
+      assert.ok(!(await say.isVisible()));
+      await shot(page, `veiled-${hidden}`);
+      if (water) { await hint.click(); assert.ok(await say.isVisible()); assert.equal(await hint.count(), 0); }
+    } else { shown++; assert.ok(!water, 'water should be hidden'); assert.ok(await say.isVisible()); }
+    await page.locator('.option[data-right]').click();
+    assert.ok(await say.isVisible(), 'always shown with the answer');
+    assert.equal(await hint.count(), 0);
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
+  assert.ok(hidden > 0 && shown > 0, `${hidden} hidden, ${shown} shown`);
   await page.context().close();
 });
 
@@ -281,7 +362,7 @@ test('blocked cookies are explained and don’t break the lesson', async () => {
 
 test('every link and file on the main pages exists', async () => {
   const seen = new Set();
-  for (const path of ['/', '/words/', '/letters/', '/cards/', '/review/', '/progress/', '/lesson/1-1/']) {
+  for (const path of ['/', '/words/', '/letters/', '/cards/', '/quick/', '/review/', '/progress/', '/lesson/1-1/']) {
     const html = await (await fetch(BASE + path)).text();
     for (const [, url] of html.matchAll(/(?:href|src)="([^"#]+)/g)) seen.add(new URL(url, BASE + path).href);
   }
@@ -311,7 +392,7 @@ test('works by keyboard alone', async () => {
 
 test('no page scrolls sideways, even on a small phone', async () => {
   const page = await phone({ viewport: { width: 320, height: 640 } });
-  for (const path of ['/', '/words/', '/letters/', '/cards/', '/review/', '/progress/', '/lesson/1-1/']) {
+  for (const path of ['/', '/words/', '/letters/', '/cards/', '/quick/', '/review/', '/progress/', '/lesson/1-1/']) {
     await page.goto(BASE + path);
     await page.evaluate(() => document.fonts.ready);
     await shot(page, `narrow-${path.replace(/\W/g, '') || 'home'}`, true);

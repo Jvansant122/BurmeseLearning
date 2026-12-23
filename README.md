@@ -29,7 +29,8 @@ npm run build && npm run test:e2e   # the built site in a phone-sized browser
 | `src/lib/progress.ts` | The saved-progress format |
 | `src/lib/schedule.ts` | When cards come back |
 | `src/scripts/deck.ts` | The Cards page |
-| `src/scripts/` | Lesson and review screens |
+| `src/lib/reading.ts` | When a card may hide a word's pronunciation |
+| `src/scripts/` | Lesson, review and quick-round screens |
 | `src/lib/tone.ts` | The tone marks, and how they follow from the spelling |
 
 ## Cards
@@ -49,6 +50,9 @@ Burmese, pronunciation or English of an item is always safe.
 
 To add a word, give it the next free `n` below 200 and list it in one lesson.
 `npm test` fails if an item is incomplete, duplicated or left out of the lessons.
+
+Each unit has a `task`: something to do with its Burmese away from the site,
+shown at the end of its last lesson.
 
 `npm test` also checks tone marks against the Burmese spelling.
 

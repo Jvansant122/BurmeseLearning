@@ -26,7 +26,7 @@ export const words: Word[] = [
   { n: 1, my: 'နေကောင်းလား', say: 'nay-kówn-láh', en: 'How are you?' },
   { n: 2, my: 'နေကောင်းပါတယ်', say: 'nay-kówn-bah-deh', en: 'I’m well', check: true },
   { n: 3, my: 'နေမကောင်းဘူး', say: 'nay-muh-kówn-bóo', en: 'I’m not well' },
-  { n: 4, my: 'ကျေးဇူးတင်ပါတယ်', say: 'jáy-zóo-tin-bah-deh', en: 'Thank you' },
+  { n: 4, my: 'ကျေးဇူးပါ', say: 'jáy-zóo-bah', en: 'Thank you' },
   { n: 5, my: 'ရပါတယ်', say: 'yạh-bah-deh', en: 'That’s fine' },
   { n: 6, my: 'ဟုတ်ကဲ့', say: 'hoh’-kẹh', en: 'Yes' },
   { n: 7, my: 'မဟုတ်ဘူး', say: 'muh-hoh’-bóo', en: 'No' },

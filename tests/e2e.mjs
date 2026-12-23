@@ -135,7 +135,7 @@ test('finishing a lesson unlocks its word and letter cards', async () => {
   await page.getByRole('link', { name: 'Study 6 cards' }).waitFor();
   await shot(page, 'cards-due', true);
   await page.getByRole('link', { name: 'Only letters' }).click();
-  await page.locator('.option').first().waitFor();
+  await page.locator('.option').first().waitFor({ state: 'attached' }); // may still be behind “See the choices”;
   await shot(page, 'card-question');
   await play(page, 'Review done');
   await page.getByRole('link', { name: 'See your cards' }).click();

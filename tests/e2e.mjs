@@ -37,6 +37,12 @@ async function phone(options = {}) {
 const shot = (page, name, fullPage = false) => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage });
 const saved = async (page) => (await page.context().cookies(`${BASE}/`)).find((c) => c.name === COOKIE);
 
+/** On a card that asks for the Burmese, the choices wait behind a button. */
+async function reveal(page) {
+  const see = page.getByRole('button', { name: 'See the choices' });
+  if (await see.count()) await see.click();
+}
+
 /** Plays through whatever is on screen until `until` is the heading. */
 async function play(page, until, { missFirst = false } = {}) {
   let missed = !missFirst;
@@ -46,6 +52,7 @@ async function play(page, until, { missFirst = false } = {}) {
     if (shots && !seen.has(title)) { seen.add(title); await shot(page, `step-${seen.size}-${title.replace(/\W+/g, '-')}`); }
     if (title === until) return seen;
     if (await page.locator('.option').count()) {
+      await reveal(page);
       if (missed) await page.locator('.option[data-right]').click();
       else { await page.locator('.option:not([data-right])').first().click(); missed = true; await shot(page, 'missed'); }
       await page.getByRole('button', { name: 'Continue' }).click();
@@ -143,6 +150,7 @@ test('every card has four answers, and “I don’t know” brings it back', asy
   await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
   await page.goto(`${BASE}/review/`);
   assert.equal(await page.locator('.option').count(), 4);
+  await reveal(page);
   await page.getByRole('button', { name: 'I don’t know' }).click();
   await page.getByText('You’ll see it again soon').waitFor();
   assert.equal(await page.locator('.option.wrong').count(), 0);
@@ -153,6 +161,7 @@ test('every card has four answers, and “I don’t know” brings it back', asy
   while (await page.locator('.option').count()) {
     asked++;
     assert.equal(await page.locator('.option').count(), 4);
+    await reveal(page);
     await page.locator('.option[data-right]').click();
     await page.getByRole('button', { name: 'Continue' }).click();
   }
@@ -160,6 +169,33 @@ test('every card has four answers, and “I don’t know” brings it back', asy
   await page.goto(`${BASE}/cards/`);
   assert.equal(await page.getByText('Tomorrow').count(), 1);
   assert.equal(await page.getByText('In 6 days').count(), 5);
+  await page.context().close();
+});
+
+test('a card that asks for the Burmese waits before showing the choices', async () => {
+  const page = await withLessonOne();
+  await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
+  for (const [deck, prompt] of [['word', 'Say it out loud first.'], ['letter', 'Picture it in your head first.']]) {
+    // A fixed low number makes every card ask for the Burmese.
+    await page.addInitScript(() => { Math.random = () => 0.1; });
+    await page.goto(`${BASE}/review/?deck=${deck}`);
+    await page.getByText(prompt).waitFor();
+    assert.equal(await page.locator('.option:visible').count(), 0);
+    assert.ok(!(await page.getByRole('button', { name: 'I don’t know' }).isVisible()));
+    await page.keyboard.press('1');
+    assert.equal(await page.getByRole('button', { name: 'Continue' }).count(), 0, 'number keys wait too');
+    await shot(page, `first-${deck}`);
+    await page.getByRole('button', { name: 'See the choices' }).click();
+    assert.equal(await page.locator('.option:visible').count(), 4);
+    assert.equal(await page.getByText(prompt).count(), 0);
+    await shot(page, `then-${deck}`);
+    await page.locator('.option[data-right]').click();
+    await page.getByText('Correct.').waitFor();
+  }
+  // The other direction shows the choices straight away.
+  await page.addInitScript(() => { Math.random = () => 0.9; });
+  await page.goto(`${BASE}/review/?deck=word`);
+  assert.equal(await page.locator('.option:visible').count(), 4);
   await page.context().close();
 });
 

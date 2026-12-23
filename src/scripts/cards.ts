@@ -93,11 +93,27 @@ export function choose(item: Item, toBurmese: boolean, done: (right: boolean) =>
   });
 
   if (known) unsure = button('I don’t know', () => answer(null), true);
+
+  // On a card, recall comes before the choices, so spotting the answer isn't enough.
+  let first: HTMLElement | null = null;
+  if (known && toBurmese) {
+    list.hidden = true;
+    unsure!.hidden = true;
+    first = h('div', { class: 'stack' },
+      h('p', {}, letter ? 'Picture it in your head first.' : 'Say it out loud first.'),
+      button('See the choices', () => {
+        first!.remove();
+        list.hidden = false;
+        unsure!.hidden = false;
+        list.querySelector('button')!.focus({ preventScroll: true });
+      }));
+  }
   show(
     h('h2', {}, question(item, toBurmese)),
     h('div', { class: 'tile' }, toBurmese
       ? h('span', { class: 'means' }, meaning(item))
       : letter ? h('span', { class: 'pair big' }, h('span', { lang: 'my' }, item.show)) : pair(face(item), item.say, true)),
+    first,
     list,
     unsure,
     feedback,
@@ -186,5 +202,5 @@ function tracer(text: string): HTMLElement {
 // Number keys pick an answer.
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || !/^[1-4]$/.test(e.key)) return;
-  stage.querySelectorAll<HTMLButtonElement>('.option')[Number(e.key) - 1]?.click();
+  stage.querySelectorAll<HTMLButtonElement>('.options:not([hidden]) .option')[Number(e.key) - 1]?.click();
 });
